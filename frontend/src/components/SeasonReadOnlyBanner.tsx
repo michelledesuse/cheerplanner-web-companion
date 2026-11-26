@@ -15,7 +15,7 @@ export default function SeasonReadOnlyBanner() {
   if (!filterSeasonId) return null; // "All seasons" is fine
   const viewing = seasons.find((s) => s.id === filterSeasonId);
   if (!viewing || viewing.is_active) return null; // active season = live, no banner
-  const isPast = !!viewing.end_date && viewing.end_date.slice(0, 10) < new Date().toISOString().slice(0, 10);
+  const isPast = !!viewing.end_date && viewing.end_date.slice(0, 10) < todayISO();
   const tag = isPast ? "past season" : "inactive season";
 
   return (

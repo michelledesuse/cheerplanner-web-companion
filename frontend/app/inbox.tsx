@@ -3,7 +3,7 @@ import {
   View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator,
   KeyboardAvoidingView, Platform, Alert, Modal, Image, RefreshControl,
 } from "react-native";
-import { formatDate, formatDateTime12, formatTime12 } from "@/src/utils/format";
+import { formatDate, formatDateTime12, formatTime12, todayISO } from "@/src/utils/format";
 import DateField from "@/src/components/DateField";
 import TimeField from "@/src/components/TimeField";
 import FlightMergePicker, { type FlightChoice } from "@/src/components/FlightMergePicker";
@@ -272,7 +272,7 @@ export default function InboxScreen() {
       setForm({
         amount: data.amount != null ? String(data.amount) : "",
         method: PAY_METHODS.includes(data.method) ? data.method : (data.method ? "Other" : ""),
-        paid_on: data.paid_on || new Date().toISOString().slice(0, 10),
+        paid_on: data.paid_on || todayISO(),
         note: [data.payee, data.note].filter(Boolean).join(" — "),
       });
       const matchedAthlete = matchAthleteId(data, athletes);
@@ -287,7 +287,7 @@ export default function InboxScreen() {
       setForm({
         category: data.category || "Misc",
         amount: data.amount != null ? String(data.amount) : "",
-        incurred_on: data.incurred_on || new Date().toISOString().slice(0, 10),
+        incurred_on: data.incurred_on || todayISO(),
         due_date: data.due_date || "",
         note: [data.vendor, data.note].filter(Boolean).join(" — "),
       });
@@ -410,7 +410,7 @@ export default function InboxScreen() {
         body.payment = {
           athlete_id: athleteId,
           amount: Number(form.amount),
-          paid_on: form.paid_on || new Date().toISOString().slice(0, 10),
+          paid_on: form.paid_on || todayISO(),
           method: form.method || undefined,
           note: form.note || undefined,
           applied_expense_ids: expenseId ? [expenseId] : [],

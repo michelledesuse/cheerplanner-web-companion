@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
+from typing import Optional
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 
 from core.db import db
 from core.security import get_current_user
@@ -10,11 +11,11 @@ router = APIRouter(prefix="/api")
 
 
 @router.get("/dashboard")
-async def dashboard(current_user=Depends(get_current_user)):
+async def dashboard(today: Optional[str] = Query(None, description="Device-local YYYY-MM-DD"), current_user=Depends(get_current_user)):
     user_id = current_user["id"]
     member_ids = await _household_user_ids(user_id)
     hh = {"$in": member_ids}
-    today = datetime.now(timezone.utc).date()
+    today = parse_date(today) or datetime.now(timezone.utc).date()
     vis = await _member_visibility(user_id)
     can_expenses = vis.get("expenses", True)
     can_travel = vis.get("travel", True)

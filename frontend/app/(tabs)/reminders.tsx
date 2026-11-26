@@ -7,7 +7,7 @@ import { useRealtimeRefetch } from "@/src/context/RealtimeContext";
 import { api } from "@/src/api/client";
 import { colors, radius, spacing, typography } from "@/src/theme";
 import { useThemedStyles } from "@/src/hooks/useThemedStyles";
-import { formatCurrency, formatDate } from "@/src/utils/format";
+import { formatCurrency, formatDate, todayISO } from "@/src/utils/format";
 
 type Reminder = {
   id: string;
@@ -31,7 +31,7 @@ export default function RemindersScreen() {
 
   const load = useCallback(async () => {
     try {
-      const r = await api.get("/reminders");
+      const r = await api.get("/reminders", { params: { today: todayISO() } });
       setItems(r.data.items as Reminder[]);
     } finally {
       setLoading(false);

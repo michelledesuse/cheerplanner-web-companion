@@ -10,7 +10,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { api } from "@/src/api/client";
 import { colors, radius, spacing, typography } from "@/src/theme";
 import { useThemedStyles } from "@/src/hooks/useThemedStyles";
-import { formatCurrency, formatDate } from "@/src/utils/format";
+import { formatCurrency, formatDate, todayISO } from "@/src/utils/format";
 import ApplyPaymentSheet from "@/src/components/ApplyPaymentSheet";
 import TeamAvatar from "@/src/components/TeamAvatar";
 
@@ -406,7 +406,7 @@ export default function AthleteDetail() {
           // to the schedule event, or attending a competition that has an
           // event_date in range. We also expose a way to add a new event
           // pre-filled with this athlete.
-          const todayStr = new Date().toISOString().slice(0, 10);
+          const todayStr = todayISO();
           const myEvents = events
             .filter((ev) => (ev.athlete_ids || []).includes(id!) && ev.date >= todayStr)
             .sort((a, b) => (a.date < b.date ? -1 : 1));

@@ -262,7 +262,7 @@ async def get_weather(
 
     today = datetime.now(timezone.utc).date()
     days_ahead = (target - today).days
-    if days_ahead < 0:
+    if days_ahead < -1:  # allow 1 day of slack: device-local "today" can trail UTC
         return out(False, "past")
     if days_ahead > 15:
         return out(False, "out_of_range")

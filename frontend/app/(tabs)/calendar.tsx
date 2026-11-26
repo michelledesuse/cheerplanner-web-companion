@@ -13,7 +13,7 @@ import { useRealtimeRefetch } from "@/src/context/RealtimeContext";
 import { api } from "@/src/api/client";
 import { colors, radius, spacing, typography } from "@/src/theme";
 import { useThemedStyles, type ThemePalette } from "@/src/hooks/useThemedStyles";
-import { formatCurrency, formatDateLong, todayISO } from "@/src/utils/format";
+import { formatCurrency, formatDateLong, todayISO, localISO } from "@/src/utils/format";
 import TeamAvatar from "@/src/components/TeamAvatar";
 import WeatherBadge from "@/src/components/WeatherBadge";
 import DateJumpDropdown from "@/src/components/DateJumpDropdown";
@@ -82,7 +82,7 @@ type CalView = "month" | "week" | "day";
 function isoAddDays(iso: string, n: number): string {
   const d = new Date(iso + "T00:00:00");
   d.setDate(d.getDate() + n);
-  return d.toISOString().slice(0, 10);
+  return localISO(d);
 }
 function isoStartOfWeek(iso: string): string {
   const d = new Date(iso + "T00:00:00");

@@ -653,6 +653,8 @@ Get exact current paths from user before building W2.
 ## Backlog — queued by user (DO NOT START until user says so)
 - [QUEUED] Reorderable Team Hub tiles: let the user drag/arrange the Team Hub buttons into their preferred order (persist per user).
 - [QUEUED] Rebrand naming: "Team Hub" -> "TeamHub" and "Team Chat" -> "TeamChat" (update UI labels/headers/tiles; keep routes).
+- [QUEUED — "soon", added Jun 2026] Custom roster export: let the user pick ANY roster field to include, including every custom field they've added to the roster (all fields must be available as export options).
+- [QUEUED — "soon", added Jun 2026] Roster templates (import/download templates) must include the user's custom roster fields as columns.
 - [QUEUED] Bottom nav rework: remove the "Schedule" tab from the bottom menu; keep/shift "Calendar" and "Team" over; add a "Settings" tab to the bottom menu. Remove the Settings icon from the top of pages (since Settings will live in the bottom nav going forward).
 
 ## Session update — Fix keyboard covering "New brand" inputs (AI Designer)
@@ -757,3 +759,7 @@ Get exact current paths from user before building W2.
 
 ## Team-scoped payment trackers
 - PaymentTracker.team_ids (empty = whole roster). _scoped_summary counts only team members' entries; ?team_id filter returns that team's + whole-roster trackers; team ids validated; off-team member updates rejected (400); null list fields ignored on PATCH. UI: team chips in create/edit, team filter + team label on list, '<Team> only' on detail, roster filtered.
+
+## Session update — Time zone "today" fix
+- BUG (prod): app showed tomorrow's date/weekday in the evening in US time zones. Cause: "today" was computed in UTC (`toISOString().slice(0,10)`).
+- FIX: `todayISO()` + new `localISO(d)` in src/utils/format.ts use device-local date; replaced all inline UTC "today" usages (calendar, team calendar, schedule, expenses, athlete detail, inbox, seasons, chat quick-add, season banner). Backend `/api/dashboard` + `/api/reminders` accept `?today=YYYY-MM-DD` (device-local) so "due today"/days-until match the user's day; weather allows 1 day of slack.

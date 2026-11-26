@@ -29,7 +29,12 @@ export function formatDateLong(iso: string | null | undefined): string {
 
 /** Today as ISO YYYY-MM-DD (for storage). */
 export function todayISO(): string {
-  return new Date().toISOString().slice(0, 10);
+  return localISO(new Date());
+}
+
+/** A Date as YYYY-MM-DD in the device's local time zone (never UTC). */
+export function localISO(d: Date): string {
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
 /** Today as MM-DD-YYYY (for showing in input fields). */

@@ -12,7 +12,7 @@ import { useSeason } from "@/src/context/SeasonContext";
 import { api } from "@/src/api/client";
 import { colors, radius, spacing, typography } from "@/src/theme";
 import { useThemedStyles, type ThemePalette } from "@/src/hooks/useThemedStyles";
-import { formatCurrency, formatDate } from "@/src/utils/format";
+import { formatCurrency, formatDate, todayISO } from "@/src/utils/format";
 import ApplyPaymentSheet from "@/src/components/ApplyPaymentSheet";
 import ApplyFundraiserSheet from "@/src/components/ApplyFundraiserSheet";
 import FilterChipRow from "@/src/components/FilterChipRow";
@@ -201,7 +201,7 @@ export default function ExpensesTab() {
     return athleteFilter.length ? payments.filter((p) => athleteFilter.includes(p.athlete_id)) : payments;
   }, [payments, athleteFilter]);
 
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = todayISO();
   const isOverdue = (e: Expense) => !!e.due_date && e.due_date < todayStr && !e.paid && Number(e.balance_due ?? Number(e.amount) - Number(e.paid_amount || 0)) > 0;
 
   const totals = useMemo(() => {

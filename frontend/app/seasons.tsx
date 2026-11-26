@@ -10,7 +10,7 @@ import { colors, radius, spacing, typography } from "@/src/theme";
 import { useThemedStyles, type ThemePalette } from "@/src/hooks/useThemedStyles";
 import { useSeason, type Season } from "@/src/context/SeasonContext";
 import DateField from "@/src/components/DateField";
-import { isoToInput } from "@/src/utils/format";
+import { isoToInput, localISO } from "@/src/utils/format";
 
 export default function SeasonsScreen() {
   const router = useRouter();
@@ -71,10 +71,10 @@ export default function SeasonsScreen() {
     ]);
   };
 
-  const dayAfterISO = (iso: string) => { const d = new Date(iso.slice(0, 10) + "T00:00:00"); d.setDate(d.getDate() + 1); return d.toISOString().slice(0, 10); };
+  const dayAfterISO = (iso: string) => { const d = new Date(iso.slice(0, 10) + "T00:00:00"); d.setDate(d.getDate() + 1); return localISO(d); };
   const addSpanISO = (startISO: string, srcStart: string, srcEnd: string) => {
     const ms = new Date(srcEnd.slice(0, 10)).getTime() - new Date(srcStart.slice(0, 10)).getTime();
-    return new Date(new Date(startISO + "T00:00:00").getTime() + ms).toISOString().slice(0, 10);
+    return localISO(new Date(new Date(startISO + "T00:00:00").getTime() + ms));
   };
   const inferNextName = (nm: string) => nm.replace(/(\d{4})\s*[\u2013-]\s*(\d{4})/, (_m, a, b) => `${+a + 1}\u2013${+b + 1}`);
 

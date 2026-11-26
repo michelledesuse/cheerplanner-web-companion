@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { View, Text, TouchableOpacity, ScrollView, Modal, Pressable, TextInput, ActivityIndicator, Alert } from "react-native";
-import { formatTime12 } from "@/src/utils/format";
+import { formatTime12, todayISO } from "@/src/utils/format";
 import DateField from "@/src/components/DateField";
 import TimeField from "@/src/components/TimeField";
 import { Ionicons } from "@expo/vector-icons";
@@ -21,7 +21,7 @@ const META: Record<Kind, { label: string; icon: keyof typeof Ionicons.glyphMap }
   watch: { label: "Watch List", icon: "eye-outline" },
 };
 const ORDER: Kind[] = ["calendar", "expense", "fundraiser", "competition", "packing", "watch"];
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => todayISO();
 const num = (v: string) => (v && !isNaN(Number(v)) ? Number(v) : null);
 const str = (v: any) => (v === null || v === undefined ? "" : String(v));
 

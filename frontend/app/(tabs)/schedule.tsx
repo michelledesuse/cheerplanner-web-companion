@@ -14,7 +14,7 @@ import SeasonBar from "@/src/components/SeasonBar";
 import SeasonReadOnlyBanner from "@/src/components/SeasonReadOnlyBanner";
 import { colors, radius, spacing, typography } from "@/src/theme";
 import { useThemedStyles, type ThemePalette } from "@/src/hooks/useThemedStyles";
-import { formatDate } from "@/src/utils/format";
+import { formatDate, todayISO } from "@/src/utils/format";
 import MapLink from "@/src/components/MapLink";
 import WeatherBadge from "@/src/components/WeatherBadge";
 import TeamAvatar from "@/src/components/TeamAvatar";
@@ -116,7 +116,7 @@ export default function ScheduleTab() {
     passesMultiAny(athleteFilter, e.athlete_ids) &&
     passesMulti(teamFilter, e.team_id)
   ), [events, typeFilter, athleteFilter, teamFilter]);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayISO();
   const upcoming = useMemo(() => filtered.filter((e) => e.date >= today), [filtered, today]);
   const past = useMemo(() => filtered.filter((e) => e.date < today), [filtered, today]);
 

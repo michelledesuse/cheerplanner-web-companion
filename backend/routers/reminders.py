@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
+from typing import Optional
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 
 from core.db import db
 from core.security import get_current_user
@@ -10,10 +11,10 @@ router = APIRouter(prefix="/api")
 
 
 @router.get("/reminders")
-async def reminders(current_user=Depends(get_current_user)):
+async def reminders(today: Optional[str] = Query(None, description="Device-local YYYY-MM-DD"), current_user=Depends(get_current_user)):
     """Returns a list of upcoming due items: expense due_date, booking balance_due_date,
     competition booking_release_at, and competition event_date. Each item has urgency level."""
-    today = datetime.now(timezone.utc).date()
+    today = parse_date(today) or datetime.now(timezone.utc).date()
     items = []
 
     member_ids = await _household_user_ids(current_user["id"])

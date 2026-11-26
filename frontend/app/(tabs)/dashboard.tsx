@@ -24,7 +24,7 @@ import { useAuth } from "@/src/context/AuthContext";
 import { useTheme } from "@/src/context/ThemeContext";
 import { colors, radius, spacing, typography, shadow } from "@/src/theme";
 import { useThemedStyles, type ThemePalette } from "@/src/hooks/useThemedStyles";
-import { formatCurrency, formatDateLong, daysBetween } from "@/src/utils/format";
+import { formatCurrency, formatDateLong, daysBetween, todayISO } from "@/src/utils/format";
 
 type Dashboard = {
   athletes_count: number;
@@ -70,7 +70,7 @@ export default function DashboardScreen() {
 
   const load = useCallback(async () => {
     try {
-      const [d, r] = await Promise.all([api.get("/dashboard"), api.get("/reminders")]);
+      const [d, r] = await Promise.all([api.get("/dashboard", { params: { today: todayISO() } }), api.get("/reminders", { params: { today: todayISO() } })]);
       setData(d.data);
       setReminders((r.data.items as ReminderItem[]).filter((x) => x.days_until <= 14).slice(0, 4));
       refreshUser(); // keep privacy/visibility fresh so the Expenses tab re-appears when re-enabled
