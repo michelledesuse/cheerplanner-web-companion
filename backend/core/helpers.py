@@ -640,11 +640,16 @@ async def _season_team_ids(member_ids: List[str], season_id: str) -> List[str]:
     ]
 
 
-async def roster_season_query(member_ids: List[str], season_id: Optional[str]) -> dict:
+async def roster_season_query(member_ids: List[str], season_id: Optional[str], archived: str = "active") -> dict:
     """Mongo query for roster members visible in a season. A member shows if
     they belong to a team that's in the season, OR they have no team assigned.
-    With no season_id, returns the plain household query (everyone)."""
+    With no season_id, returns the plain household query (everyone).
+    `archived`: "active" (default, hide archived), "billable" (active + archived
+    people whose balance was kept), "only" (archived only) or "all"."""
     base: Dict[str, Any] = {"user_id": {"$in": member_ids}}
+    arch = archive_filter(archived)
+    if arch:
+        base["$and"] = [arch]
     if not season_id:
         return base
     tids = await _season_team_ids(member_ids, season_id)
@@ -701,3 +706,29 @@ async def apply_scoped_update(collection, member_ids: List[str], entity_id: str,
     await collection.update_one({"id": entity_id}, {"$set": {"season_ids": remaining}})
     fork.pop("_id", None)
     return fork
+
+
+# ============================================================
+# Archive (athletes + roster members)
+# ============================================================
+ACTIVE_ONLY: Dict[str, Any] = {"archived": {"$ne": True}}
+
+
+def archive_filter(mode: Optional[str]) -> Dict[str, Any]:
+    """Mongo clause for an archive view: active | billable | only | all."""
+    if mode == "all":
+        return {}
+    if mode == "only":
+        return {"archived": True}
+    if mode == "billable":
+        return {"$or": [{"archived": {"$ne": True}}, {"archive_keep_balance": True}]}
+    return dict(ACTIVE_ONLY)
+
+
+async def excluded_athlete_ids(member_ids: List[str]) -> List[str]:
+    """Archived family athletes whose balance was taken OFF the books — their
+    expenses/payments are left out of household totals and lists."""
+    return [a["id"] async for a in db.athletes.find(
+        {"user_id": {"$in": member_ids}, "archived": True, "archive_keep_balance": {"$ne": True}},
+        {"_id": 0, "id": 1},
+    )]

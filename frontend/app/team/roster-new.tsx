@@ -8,6 +8,7 @@ import * as ImagePicker from "expo-image-picker";
 import { api } from "@/src/api/client";
 import { colors, radius, spacing, typography } from "@/src/theme";
 import { useThemedStyles, type ThemePalette } from "@/src/hooks/useThemedStyles";
+import ArchiveSheet from "@/src/components/ArchiveSheet";
 
 const ROLES: { value: string; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
   { value: "athlete", label: "Athlete", icon: "barbell-outline" },
@@ -44,6 +45,8 @@ export default function RosterMemberForm() {
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [notes, setNotes] = useState("");
+  const [memberArchived, setMemberArchived] = useState(false);
+  const [archiveOpen, setArchiveOpen] = useState(false);
   const [preferredName, setPreferredName] = useState("");
   const [foodAllergies, setFoodAllergies] = useState("");
   const [otherAllergies, setOtherAllergies] = useState("");
@@ -81,9 +84,10 @@ export default function RosterMemberForm() {
     if (!isEdit) return;
     (async () => {
       try {
-        const r = await api.get<any[]>("/roster");
+        const r = await api.get<any[]>("/roster", { params: { archived: "all" } });
         const m = r.data.find((x) => x.id === params.id);
         if (m) {
+          setMemberArchived(!!m.archived);
           setFirstName(m.first_name || (m.name || "").split(" ")[0] || "");
           setLastName(m.last_name || (m.name || "").split(" ").slice(1).join(" ") || "");
           setRole(m.role && m.role !== "parent" ? m.role : "athlete");
@@ -184,13 +188,23 @@ export default function RosterMemberForm() {
   };
 
   const remove = () => {
-    Alert.alert("Remove from roster?", "This cannot be undone.", [
+    const doDelete = async () => {
+      try { await api.delete(`/roster/${params.id}`); router.back(); }
+      catch (e: any) { Alert.alert("Error", e?.response?.data?.detail || "Could not delete."); }
+    };
+    if (Platform.OS === "web") {
+      if (typeof window !== "undefined" && window.confirm("Delete permanently? This removes the person and can't be undone. To keep their history, archive them instead.")) doDelete();
+      return;
+    }
+    Alert.alert("Delete permanently?", "This removes the person and can't be undone. To keep their history, archive them instead.", [
       { text: "Cancel", style: "cancel" },
-      { text: "Remove", style: "destructive", onPress: async () => {
-        try { await api.delete(`/roster/${params.id}`); router.back(); }
-        catch (e: any) { Alert.alert("Error", e?.response?.data?.detail || "Could not delete."); }
-      } },
+      { text: "Delete", style: "destructive", onPress: doDelete },
     ]);
+  };
+
+  const restore = async () => {
+    try { await api.post(`/roster/${params.id}/restore`); router.back(); }
+    catch (e: any) { Alert.alert("Couldn't restore", e?.response?.data?.detail || "Please try again."); }
   };
 
   const addColumn = async () => {
@@ -492,12 +506,37 @@ export default function RosterMemberForm() {
             {saving ? <ActivityIndicator color="white" /> : <Text style={styles.saveBtnText}>{isEdit ? "Save changes" : "Add to roster"}</Text>}
           </TouchableOpacity>
 
+          {isEdit && !memberArchived && (
+            <TouchableOpacity style={styles.deleteBtn} onPress={() => setArchiveOpen(true)} testID="roster-archive-btn">
+              <Ionicons name="archive-outline" size={16} color={colors.textSecondary} />
+              <Text style={[styles.deleteText, { color: colors.textSecondary }]}>Archive (keep history)</Text>
+            </TouchableOpacity>
+          )}
+          {isEdit && memberArchived && (
+            <TouchableOpacity style={styles.deleteBtn} onPress={restore} testID="roster-restore-btn">
+              <Ionicons name="arrow-undo-outline" size={16} color={colors.accent} />
+              <Text style={[styles.deleteText, { color: colors.accent }]}>Restore to roster</Text>
+            </TouchableOpacity>
+          )}
           {isEdit && (
             <TouchableOpacity style={styles.deleteBtn} onPress={remove} testID="roster-delete-btn">
               <Ionicons name="trash-outline" size={16} color={colors.danger} />
-              <Text style={styles.deleteText}>Remove from roster</Text>
+              <Text style={styles.deleteText}>Delete permanently</Text>
             </TouchableOpacity>
           )}
+          <ArchiveSheet
+            visible={archiveOpen}
+            name={`${firstName} ${lastName}`.trim() || "this person"}
+            hidesFrom="the roster, attendance, sign-ups, forms, sizes, paperwork, team texts and chat"
+            onClose={() => setArchiveOpen(false)}
+            onConfirm={async (keep) => {
+              try {
+                await api.post(`/roster/${params.id}/archive`, { keep_balance: keep });
+                setArchiveOpen(false);
+                router.back();
+              } catch (e: any) { Alert.alert("Couldn't archive", e?.response?.data?.detail || "Please try again."); }
+            }}
+          />
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, Query
 
 from core.db import db
 from core.security import get_current_user
-from core.helpers import _build_paid_map, parse_date, _member_visibility, _household_user_ids
+from core.helpers import _build_paid_map, parse_date, _member_visibility, _household_user_ids, excluded_athlete_ids
 
 router = APIRouter(prefix="/api")
 
@@ -20,12 +20,15 @@ async def dashboard(today: Optional[str] = Query(None, description="Device-local
     can_expenses = vis.get("expenses", True)
     can_travel = vis.get("travel", True)
 
-    athletes_count = await db.athletes.count_documents({"user_id": hh})
+    athletes_count = await db.athletes.count_documents({"user_id": hh, "archived": {"$ne": True}})
     comps_count = await db.competitions.count_documents({"user_id": hh})
+    # Archived athletes whose balance was taken off the books don't count.
+    excl = await excluded_athlete_ids(member_ids)
+    exp_q = {"user_id": hh, "athlete_id": {"$nin": excl}}
 
     # Total expenses & payments YTD
     total_expenses = 0.0
-    async for d in db.expenses.find({"user_id": hh}, {"_id": 0, "amount": 1}).limit(20000):
+    async for d in db.expenses.find(exp_q, {"_id": 0, "amount": 1}).limit(20000):
         total_expenses += float(d.get("amount") or 0)
 
     today_iso = today.isoformat()
@@ -49,7 +52,7 @@ async def dashboard(today: Optional[str] = Query(None, description="Device-local
     unpaid_expense_balance = 0.0
     paid_from_expenses = 0.0
     async for d in db.expenses.find(
-        {"user_id": hh}, {"_id": 0, "id": 1, "amount": 1, "paid": 1, "due_date": 1}
+        exp_q, {"_id": 0, "id": 1, "amount": 1, "paid": 1, "due_date": 1}
     ).limit(20000):
         amt = float(d.get("amount") or 0)
         paid = float(paid_map.get(d.get("id"), 0.0))

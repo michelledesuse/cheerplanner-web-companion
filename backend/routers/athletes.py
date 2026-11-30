@@ -3,20 +3,49 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException
 
 from core.db import db
-from core.models import Athlete, AthleteCreate, AthleteUpdate
+from core.models import Athlete, AthleteCreate, AthleteUpdate, ArchivePayload, utcnow_iso
 from core.security import get_current_user
-from core.helpers import _household_user_ids, season_query, apply_scoped_update
+from core.helpers import _household_user_ids, season_query, apply_scoped_update, archive_filter
 
 router = APIRouter(prefix="/api")
 
 
 @router.get("/athletes", response_model=List[Athlete])
-async def list_athletes(season_id: Optional[str] = None, current_user=Depends(get_current_user)):
+async def list_athletes(season_id: Optional[str] = None, archived: str = "active", current_user=Depends(get_current_user)):
+    """`archived`: active (default) | billable | only | all."""
     member_ids = await _household_user_ids(current_user["id"])
-    docs = await db.athletes.find(
-        season_query(member_ids, season_id), {"_id": 0},
-    ).sort("created_at", 1).to_list(500)
+    q = season_query(member_ids, season_id)
+    arch = archive_filter(archived)
+    if arch:
+        q = {"$and": [q, arch]}
+    docs = await db.athletes.find(q, {"_id": 0}).sort("created_at", 1).to_list(500)
     return [Athlete(**d) for d in docs]
+
+
+@router.post("/athletes/{athlete_id}/archive", response_model=Athlete)
+async def archive_athlete(athlete_id: str, payload: ArchivePayload, current_user=Depends(get_current_user)):
+    """Hide an athlete everywhere without deleting history. keep_balance decides
+    whether their unpaid balance still counts in household totals."""
+    member_ids = await _household_user_ids(current_user["id"])
+    res = await db.athletes.update_one(
+        {"id": athlete_id, "user_id": {"$in": member_ids}},
+        {"$set": {"archived": True, "archived_at": utcnow_iso(), "archive_keep_balance": bool(payload.keep_balance)}},
+    )
+    if res.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Athlete not found")
+    return Athlete(**await db.athletes.find_one({"id": athlete_id}, {"_id": 0}))
+
+
+@router.post("/athletes/{athlete_id}/restore", response_model=Athlete)
+async def restore_athlete(athlete_id: str, current_user=Depends(get_current_user)):
+    member_ids = await _household_user_ids(current_user["id"])
+    res = await db.athletes.update_one(
+        {"id": athlete_id, "user_id": {"$in": member_ids}},
+        {"$set": {"archived": False, "archived_at": None, "archive_keep_balance": True}},
+    )
+    if res.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Athlete not found")
+    return Athlete(**await db.athletes.find_one({"id": athlete_id}, {"_id": 0}))
 
 
 @router.post("/athletes", response_model=Athlete)

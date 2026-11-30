@@ -50,7 +50,7 @@ export default function PaymentForm() {
 
   useEffect(() => {
     (async () => {
-      const a = await api.get("/athletes");
+      const a = await api.get("/athletes", { params: { archived: "billable" } });
       setAthletes(a.data);
       if (selectedIds.size === 0 && !isEdit && a.data.length) {
         setSelectedIds(new Set([a.data[0].id]));
@@ -190,7 +190,7 @@ export default function PaymentForm() {
                       testID={`payment-athlete-${a.id}`}
                     >
                       {on && <Ionicons name="checkmark" size={14} color="white" style={{ marginRight: 4 }} />}
-                      <Text style={[styles.chipText, on && styles.chipTextActive]}>{a.name}</Text>
+                      <Text style={[styles.chipText, on && styles.chipTextActive]}>{a.name}{a.archived ? " (Archived)" : ""}</Text>
                     </TouchableOpacity>
                   );
                 })}

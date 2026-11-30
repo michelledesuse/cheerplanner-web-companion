@@ -208,7 +208,14 @@ class Athlete(BaseModel):
     competition_ids: List[str] = Field(default_factory=list)
     team_ids: List[str] = Field(default_factory=list)  # NEW: structured team memberships
     season_ids: List[str] = Field(default_factory=list)
+    archived: bool = False
+    archived_at: Optional[str] = None
+    archive_keep_balance: bool = True  # archived: still count their unpaid balance?
     created_at: str = Field(default_factory=utcnow_iso)
+
+
+class ArchivePayload(BaseModel):
+    keep_balance: bool = True
 
 
 class AthleteCreate(BaseModel):
@@ -1041,6 +1048,9 @@ class RosterMember(BaseModel):
     custom: Dict[str, str] = Field(default_factory=dict)  # custom_column_id -> value
     source: Literal["manual", "athlete", "household"] = "manual"
     linked_id: Optional[str] = None  # source athlete id / household user id
+    archived: bool = False
+    archived_at: Optional[str] = None
+    archive_keep_balance: bool = True
     created_at: str = Field(default_factory=utcnow_iso)
 
 

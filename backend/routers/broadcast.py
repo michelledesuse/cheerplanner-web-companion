@@ -164,7 +164,7 @@ async def send_broadcast(payload: BroadcastSend, current_user=Depends(get_curren
 
 async def _resolve_context(payload: BroadcastSend, base: str, scope: List[str], user_id: str):
     """Return (to_send[(phone,name)], no_phone[names], trailer) for a payload."""
-    q: dict = {"user_id": {"$in": scope}}
+    q: dict = {"user_id": {"$in": scope}, "archived": {"$ne": True}}  # archived people get no texts
     r = payload.recipients
     if r.mode == "team" and r.team_id:
         q["team_ids"] = r.team_id

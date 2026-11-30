@@ -755,6 +755,13 @@ def parse_roster(filename: str, content: bytes) -> List[Dict[str, Any]]:
         headers = [str(c) if c is not None else "" for c in rows[hdr_idx]]
         for r in rows[hdr_idx + 1:]:
             rec = _row_to_dict(headers, r, ROSTER_HEADERS)
+            # Unrecognised columns may be the user's custom roster fields —
+            # keep them by header label; the commit step matches them up.
+            extra = {
+                h.strip(): str(v).strip()
+                for h, v in zip(headers, r)
+                if h and h.strip() and _norm(h) not in ROSTER_HEADERS and v not in (None, "") and str(v).strip()
+            }
             first = str(rec.get("first_name") or "").strip()
             last = str(rec.get("last_name") or "").strip()
             name = str(rec.get("name") or "").strip() or f"{first} {last}".strip()
@@ -787,6 +794,7 @@ def parse_roster(filename: str, content: bytes) -> List[Dict[str, Any]]:
                 "parent_email": str(rec["parent_email"]).strip() if rec.get("parent_email") else None,
                 "team_names": team_names,
                 "notes": str(rec["notes"]).strip() if rec.get("notes") else None,
+                "custom_raw": extra,
             })
     return out
 
@@ -1027,10 +1035,19 @@ TEMPLATE_NOTES: Dict[str, List[str]] = {
 }
 
 
-def render_template_csv(kind: str) -> str:
+def _template_with_extra(kind: str, extra_headers: Optional[List[str]]):
+    """Template headers/rows plus user-defined extra columns (blank sample cells)."""
+    headers, rows = TEMPLATES[kind]
+    extra = [h for h in (extra_headers or []) if h and h not in headers]
+    if not extra:
+        return list(headers), [list(r) for r in rows]
+    return list(headers) + extra, [list(r) + [""] * len(extra) for r in rows]
+
+
+def render_template_csv(kind: str, extra_headers: Optional[List[str]] = None) -> str:
     if kind not in TEMPLATES:
         raise ValueError(f"Unknown template: {kind}")
-    headers, rows = TEMPLATES[kind]
+    headers, rows = _template_with_extra(kind, extra_headers)
     buf = io.StringIO()
     w = csv.writer(buf)
     w.writerow(headers)
@@ -1039,13 +1056,13 @@ def render_template_csv(kind: str) -> str:
     return buf.getvalue()
 
 
-def render_template_xlsx(kind: str) -> bytes:
+def render_template_xlsx(kind: str, extra_headers: Optional[List[str]] = None) -> bytes:
     if kind not in TEMPLATES:
         raise ValueError(f"Unknown template: {kind}")
     from openpyxl import Workbook
     from openpyxl.styles import Font
 
-    headers, rows = TEMPLATES[kind]
+    headers, rows = _template_with_extra(kind, extra_headers)
     wb = Workbook()
     ws = wb.active
     ws.title = "Template"

@@ -39,7 +39,7 @@ export default function ApplyFundraiserSheet({ visible, onClose, fundraiser, onA
     try {
       const [exp, ath] = await Promise.all([
         api.get<Expense[]>("/expenses"),
-        api.get<Athlete[]>("/athletes"),
+        api.get<Athlete[]>("/athletes", { params: { archived: "billable" } }),
       ]);
       setExpenses(exp.data.filter((e) => !e.paid && Number(e.balance_due || 0) > 0));
       setAthletes(ath.data);

@@ -34,12 +34,15 @@ type Athlete = {
   team_ids?: string[] | null;
   avatar_color?: string | null;
   avatar_image?: string | null;
+  archive_keep_balance?: boolean;
 };
 
 export default function AthletesScreen() {
   const router = useRouter();
   const styles = useThemedStyles(makeStyles);
   const [athletes, setAthletes] = useState<Athlete[]>([]);
+  const [archived, setArchived] = useState<Athlete[]>([]);
+  const [showArchived, setShowArchived] = useState(false);
   const [teams, setTeams] = useState<Team[]>([]);
   const [totals, setTotals] = useState<Record<string, { spent: number; paid: number; open: number }>>({});
   const [loading, setLoading] = useState(true);
@@ -50,6 +53,7 @@ export default function AthletesScreen() {
     try {
       const list = await api.get<Athlete[]>("/athletes", filterSeasonId ? { params: { season_id: filterSeasonId } } : undefined);
       setAthletes(list.data);
+      api.get<Athlete[]>("/athletes", { params: { archived: "only" } }).then((r) => setArchived(r.data || [])).catch(() => {});
       try { const tr = await api.get<Team[]>("/teams"); setTeams(tr.data); } catch (_) { /* ignore */ }
       const [exp, pay] = await Promise.all([api.get("/expenses"), api.get("/payments")]);
       const t: Record<string, { spent: number; paid: number; open: number }> = {};
@@ -95,7 +99,7 @@ export default function AthletesScreen() {
 
       {loading ? (
         <View style={styles.centered}><ActivityIndicator color={colors.accent} /></View>
-      ) : athletes.length === 0 ? (
+      ) : athletes.length === 0 && archived.length === 0 ? (
         <ScrollView contentContainerStyle={{ padding: spacing.lg }}>
           <View style={styles.emptyCard}>
             <Image
@@ -170,6 +174,34 @@ export default function AthletesScreen() {
               </TouchableOpacity>
             );
           })}
+          {archived.length > 0 && (
+            <>
+              <TouchableOpacity style={styles.archivedToggle} onPress={() => setShowArchived((v) => !v)} testID="athletes-archived-toggle">
+                <Ionicons name="archive-outline" size={16} color={colors.textSecondary} />
+                <Text style={styles.archivedToggleText}>Archived ({archived.length})</Text>
+                <Ionicons name={showArchived ? "chevron-up" : "chevron-down"} size={16} color={colors.textSecondary} />
+              </TouchableOpacity>
+              {showArchived && archived.map((a) => (
+                <TouchableOpacity
+                  key={a.id}
+                  style={[styles.card, { opacity: 0.7 }]}
+                  onPress={() => router.push(`/athletes/${a.id}`)}
+                  testID={`athlete-archived-card-${a.id}`}
+                >
+                  <View style={[styles.avatar, { backgroundColor: colors.textTertiary }]}>
+                    <Text style={styles.avatarText}>{a.name[0]?.toUpperCase() || "?"}</Text>
+                  </View>
+                  <View style={{ flex: 1, marginLeft: spacing.md }}>
+                    <Text style={styles.name}>{a.name}</Text>
+                    <Text style={styles.meta}>
+                      {a.archive_keep_balance === false ? "Archived · balance left out of totals" : "Archived · balance still counts"}
+                    </Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={18} color={colors.textTertiary} />
+                </TouchableOpacity>
+              ))}
+            </>
+          )}
         </ScrollView>
       )}
     </SafeAreaView>
@@ -205,4 +237,6 @@ const makeStyles = (c: ThemePalette) => ({
   balanceValue: { fontSize: 18, fontWeight: "800", marginTop: 2 },
   coachBadge: { flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 6, paddingVertical: 2, backgroundColor: c.accentSubtle, borderRadius: 6 },
   coachBadgeText: { color: c.accent, fontSize: 9, fontWeight: "800", letterSpacing: 0.5 },
+  archivedToggle: { flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: spacing.md, minHeight: 44 },
+  archivedToggleText: { ...typography.caption, color: c.textSecondary, fontWeight: "700" },
 });

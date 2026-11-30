@@ -13,9 +13,11 @@ from core.models import (
     RosterColumn,
     RosterColumnCreate,
     RosterColumnUpdate,
+    ArchivePayload,
+    utcnow_iso,
 )
 from core.security import get_current_user, require_team_access
-from core.helpers import _team_hub_scope_user_ids as _household_user_ids, _hub_owner_id, roster_season_query
+from core.helpers import _team_hub_scope_user_ids as _household_user_ids, _hub_owner_id, roster_season_query, ACTIVE_ONLY
 from core.gating import assert_premium, assert_under_count
 
 router = APIRouter(prefix="/api", dependencies=[Depends(require_team_access)])
@@ -31,9 +33,10 @@ def _split_name(full: str) -> tuple:
 
 
 @router.get("/roster", response_model=List[RosterMember])
-async def list_roster(team_id: str | None = None, season_id: str | None = None, current_user=Depends(get_current_user)):
+async def list_roster(team_id: str | None = None, season_id: str | None = None, archived: str = "active", current_user=Depends(get_current_user)):
+    """`archived`: active (default) | billable | only | all."""
     member_ids = await _household_user_ids(current_user["id"])
-    query: dict = await roster_season_query(member_ids, season_id)
+    query: dict = await roster_season_query(member_ids, season_id, archived)
     docs = await db.roster.find(query, {"_id": 0}).to_list(1000)
     # Migrate legacy single team_id -> team_ids list for older documents.
     for d in docs:
@@ -59,11 +62,11 @@ async def create_roster_member(payload: RosterMemberCreate, current_user=Depends
     member_ids = await _household_user_ids(current_user["id"])
     role = (payload.role or "parent")
     if role == "athlete":
-        cnt = await db.roster.count_documents({"user_id": {"$in": member_ids}, "role": "athlete"})
+        cnt = await db.roster.count_documents({"user_id": {"$in": member_ids}, "role": "athlete", **ACTIVE_ONLY})
         await assert_under_count(current_user["id"], "team_hub_athletes", cnt)
     elif role in ("coach", "team_rep", "staff"):
         cnt = await db.roster.count_documents(
-            {"user_id": {"$in": member_ids}, "role": {"$in": ["coach", "team_rep", "staff"]}}
+            {"user_id": {"$in": member_ids}, "role": {"$in": ["coach", "team_rep", "staff"]}, **ACTIVE_ONLY}
         )
         await assert_under_count(current_user["id"], "team_hub_personnel", cnt)
     data.pop("name", None)
@@ -91,6 +94,53 @@ async def update_roster_member(member_id: str, payload: RosterMemberUpdate, curr
     await db.roster.update_one({"id": member_id, "user_id": {"$in": member_ids}}, {"$set": updates})
     doc = await db.roster.find_one({"id": member_id}, {"_id": 0})
     return RosterMember(**doc)
+
+
+@router.post("/roster/{member_id}/archive", response_model=RosterMember)
+async def archive_roster_member(member_id: str, payload: ArchivePayload, current_user=Depends(get_current_user)):
+    """Hide a roster member from the roster, attendance, sign-ups, forms, sizes,
+    paperwork, texts and chat — history is kept. keep_balance decides whether
+    they still show (as Archived) on payment trackers they owe on."""
+    member_ids = await _household_user_ids(current_user["id"])
+    res = await db.roster.update_one(
+        {"id": member_id, "user_id": {"$in": member_ids}},
+        {"$set": {"archived": True, "archived_at": utcnow_iso(), "archive_keep_balance": bool(payload.keep_balance)}},
+    )
+    if res.matched_count == 0:
+        raise HTTPException(status_code=404, detail="Roster member not found")
+    # Remove from team chat; remember it was on so Restore can turn it back on.
+    await db.athlete_chat_links.update_many(
+        {"roster_id": member_id, "chat_enabled": True},
+        {"$set": {"chat_enabled": False, "disabled_by_archive": True}},
+    )
+    return RosterMember(**await db.roster.find_one({"id": member_id}, {"_id": 0}))
+
+
+@router.post("/roster/{member_id}/restore", response_model=RosterMember)
+async def restore_roster_member(member_id: str, current_user=Depends(get_current_user)):
+    member_ids = await _household_user_ids(current_user["id"])
+    existing = await db.roster.find_one({"id": member_id, "user_id": {"$in": member_ids}}, {"_id": 0, "role": 1})
+    if not existing:
+        raise HTTPException(status_code=404, detail="Roster member not found")
+    # Restoring re-uses a roster slot — respect the free-tier caps.
+    role = existing.get("role")
+    if role == "athlete":
+        cnt = await db.roster.count_documents({"user_id": {"$in": member_ids}, "role": "athlete", **ACTIVE_ONLY})
+        await assert_under_count(current_user["id"], "team_hub_athletes", cnt)
+    elif role in ("coach", "team_rep", "staff"):
+        cnt = await db.roster.count_documents(
+            {"user_id": {"$in": member_ids}, "role": {"$in": ["coach", "team_rep", "staff"]}, **ACTIVE_ONLY}
+        )
+        await assert_under_count(current_user["id"], "team_hub_personnel", cnt)
+    await db.roster.update_one(
+        {"id": member_id},
+        {"$set": {"archived": False, "archived_at": None, "archive_keep_balance": True}},
+    )
+    await db.athlete_chat_links.update_many(
+        {"roster_id": member_id, "disabled_by_archive": True},
+        {"$set": {"chat_enabled": True}, "$unset": {"disabled_by_archive": ""}},
+    )
+    return RosterMember(**await db.roster.find_one({"id": member_id}, {"_id": 0}))
 
 
 @router.delete("/roster/{member_id}")

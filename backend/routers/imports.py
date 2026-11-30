@@ -16,7 +16,7 @@ from core.models import (
     PaperworkSheet, PaperworkItem, PaymentTracker, TeamPaymentEntry,
 )
 from core.security import get_current_user
-from core.helpers import _household_user_ids, _expand_recurrence
+from core.helpers import _household_user_ids, _expand_recurrence, _team_hub_scope_user_ids
 from core.gating import assert_premium
 
 logger = logging.getLogger(__name__)
@@ -61,14 +61,21 @@ async def _resolve_member(name, user_id, member_ids, index, created_names, defau
 async def import_template(kind: str, fmt: str = "csv", current_user=Depends(get_current_user)):
     if kind not in ALLOWED_IMPORT_KINDS:
         raise HTTPException(status_code=400, detail="Unknown template")
+    extra: List[str] = []
+    if kind == "roster":
+        # Include the user's own custom roster fields as extra columns.
+        scope = await _team_hub_scope_user_ids(current_user["id"])
+        cols = await db.roster_columns.find({"user_id": {"$in": scope}}, {"_id": 0, "label": 1, "order": 1}).to_list(1000)
+        cols.sort(key=lambda c: c.get("order", 0))
+        extra = [c["label"] for c in cols if c.get("label")]
     if fmt == "xlsx":
-        data = import_helpers.render_template_xlsx(kind)
+        data = import_helpers.render_template_xlsx(kind, extra)
         return Response(
             content=data,
             media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             headers={"Content-Disposition": f'attachment; filename="cheerplanner-{kind}-template.xlsx"'},
         )
-    csv_text = import_helpers.render_template_csv(kind)
+    csv_text = import_helpers.render_template_csv(kind, extra)
     return Response(
         content=csv_text,
         media_type="text/csv",
@@ -439,11 +446,22 @@ async def import_commit(payload: ImportCommitPayload, current_user=Depends(get_c
         async for t in db.teams.find({"user_id": {"$in": member_ids}}, {"_id": 0, "id": 1, "name": 1}):
             team_name_to_id[_norm_name(t.get("name"))] = t["id"]
         existing = await _build_roster_index(member_ids)
+        # Custom roster fields, matched by column label (case/space-insensitive).
+        scope = list(set(member_ids) | set(await _team_hub_scope_user_ids(user_id)))
+        custom_cols = {
+            _norm_name(c.get("label")): c["id"]
+            async for c in db.roster_columns.find({"user_id": {"$in": scope}}, {"_id": 0, "id": 1, "label": 1})
+        }
         for row in payload.rows:
             name = (row.get("name") or "").strip()
             if not name:
                 skipped += 1
                 continue
+            custom_vals = {
+                custom_cols[_norm_name(h)]: str(v)
+                for h, v in (row.get("custom_raw") or {}).items()
+                if _norm_name(h) in custom_cols and str(v).strip()
+            }
             team_ids = []
             for tn in (row.get("team_names") or []):
                 key = _norm_name(tn)
@@ -473,11 +491,13 @@ async def import_commit(payload: ImportCommitPayload, current_user=Depends(get_c
                 upd = {k: v for k, v in fields.items() if v}
                 if team_ids:
                     upd["team_ids"] = team_ids
+                for cid, v in custom_vals.items():
+                    upd[f"custom.{cid}"] = v
                 if upd:
                     await db.roster.update_one({"id": mid}, {"$set": upd})
                 created += 1
             else:
-                m = RosterMember(user_id=user_id, name=name, team_ids=team_ids,
+                m = RosterMember(user_id=user_id, name=name, team_ids=team_ids, custom=custom_vals,
                                  **{k: v for k, v in fields.items() if v is not None})
                 await db.roster.insert_one(m.model_dump())
                 existing[key] = m.id

@@ -13,7 +13,8 @@ import TrackerGrid from "@/src/components/TrackerGrid";
 import { buildGridRows, filterAndSplit, isPersonnel, type GridMember } from "@/src/utils/rosterGroups";
 import { exportAoa, type ExportFormat } from "@/src/utils/exportFile";
 
-type Member = GridMember & { role: string; phone?: string | null; email?: string | null; parent_first_name?: string | null; parent_last_name?: string | null; parent_phone?: string | null; parent_email?: string | null; parent_relationship?: string | null; dob?: string | null; adult_athlete?: boolean | null; caretakers?: { first_name?: string | null; last_name?: string | null; relationship?: string | null; phone?: string | null; email?: string | null }[] | null };
+type Member = GridMember & { role: string; phone?: string | null; email?: string | null; parent_first_name?: string | null; parent_last_name?: string | null; parent_phone?: string | null; parent_email?: string | null; parent_relationship?: string | null; dob?: string | null; adult_athlete?: boolean | null; caretakers?: { first_name?: string | null; last_name?: string | null; relationship?: string | null; phone?: string | null; email?: string | null }[] | null; first_name?: string | null; last_name?: string | null; preferred_name?: string | null; food_allergies?: string | null; other_allergies?: string | null; medical_concerns?: string | null; host_bonding_opt_in?: boolean | null; notes?: string | null; parent_include_in_texts?: boolean | null; custom?: Record<string, string> | null };
+type RosterCol = { id: string; label: string };
 type Team = { id: string; name: string };
 type SizeSheet = { columns: { id: string; label: string }[]; values: Record<string, Record<string, string>> };
 type PwSheet = { id: string; name: string; items: { id: string; label: string }[]; values: Record<string, Record<string, { done?: boolean; note?: string | null }>> };
@@ -33,6 +34,7 @@ export default function ExportScreen() {
   const [pwSheets, setPwSheets] = useState<PwSheet[]>([]);
   const [payTrackers, setPayTrackers] = useState<PayTracker[]>([]);
   const [comps, setComps] = useState<Comp[]>([]);
+  const [customCols, setCustomCols] = useState<RosterCol[]>([]);
   const [teamFilter, setTeamFilter] = useState<string | null>(null);
   const [compId, setCompId] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set(["role", "teams", "phone", "email"]));
@@ -42,14 +44,16 @@ export default function ExportScreen() {
 
   const load = useCallback(async () => {
     try {
-      const [r, t, sz, pw, pay, cp] = await Promise.all([
+      const [r, t, sz, pw, pay, cp, cc] = await Promise.all([
         api.get<Member[]>("/roster"),
         api.get<Team[]>("/teams").catch(() => ({ data: [] as Team[] })),
         api.get<SizeSheet>("/team/sizes").catch(() => ({ data: null as any })),
         api.get<PwSheet[]>("/team/paperwork").catch(() => ({ data: [] as PwSheet[] })),
         api.get<PayTracker[]>("/team/payments").catch(() => ({ data: [] as PayTracker[] })),
         api.get<Comp[]>("/competitions").catch(() => ({ data: [] as Comp[] })),
+        api.get<RosterCol[]>("/roster/columns").catch(() => ({ data: [] as RosterCol[] })),
       ]);
+      setCustomCols(cc.data || []);
       setMembers(r.data.filter((m) => m.role !== "parent"));
       setTeams(t.data || []);
       setSizeSheet(sz.data || null);
@@ -71,6 +75,32 @@ export default function ExportScreen() {
     cols.push({ key: "email", label: "Email", group: "Contact", get: (m) => (isPersonnel(m.role) ? (m.email || m.parent_email) : (m.parent_email || m.email)) || "" });
     cols.push({ key: "parent", label: "Parent", group: "Contact", get: (m) => isPersonnel(m.role) ? "" : `${m.parent_first_name || ""} ${m.parent_last_name || ""}`.trim() });
     cols.push({ key: "caretakers", label: "Other Caretakers", group: "Contact", get: (m) => isPersonnel(m.role) ? "" : (m.caretakers || []).map((c) => `${[c.first_name, c.last_name].filter(Boolean).join(" ")}${c.relationship ? ` (${c.relationship})` : ""}${c.phone ? ` ${c.phone}` : ""}`.trim()).filter(Boolean).join("; ") });
+
+    // Every other built-in roster field, so nothing on the roster is left out.
+    const yn = (v?: boolean | null) => (v == null ? "" : v ? "Yes" : "No");
+    const more: [string, string, string, (m: Member) => string][] = [
+      ["first_name", "First Name", "Details", (m) => m.first_name || ""],
+      ["last_name", "Last Name", "Details", (m) => m.last_name || ""],
+      ["preferred_name", "Preferred Name", "Details", (m) => m.preferred_name || ""],
+      ["own_phone", "Own Phone", "Contact", (m) => m.phone || ""],
+      ["own_email", "Own Email", "Contact", (m) => m.email || ""],
+      ["parent_phone", "Parent Phone", "Contact", (m) => m.parent_phone || ""],
+      ["parent_email", "Parent Email", "Contact", (m) => m.parent_email || ""],
+      ["parent_relationship", "Parent Relationship", "Contact", (m) => m.parent_relationship || ""],
+      ["parent_texts", "Parent Gets Texts", "Contact", (m) => isPersonnel(m.role) ? "" : yn(m.parent_include_in_texts ?? true)],
+      ["adult_athlete", "Adult Athlete", "Details", (m) => isPersonnel(m.role) ? "" : yn(m.adult_athlete)],
+      ["food_allergies", "Food Allergies", "Health", (m) => m.food_allergies || ""],
+      ["other_allergies", "Other Allergies", "Health", (m) => m.other_allergies || ""],
+      ["medical_concerns", "Medical Concerns", "Health", (m) => m.medical_concerns || ""],
+      ["host_bonding", "Host Bonding Opt-in", "Details", (m) => yn(m.host_bonding_opt_in)],
+      ["notes", "Notes", "Details", (m) => m.notes || ""],
+    ];
+    more.forEach(([key, label, group, get]) => cols.push({ key, label, group, get }));
+
+    // The user's own custom roster fields.
+    customCols.forEach((c) => {
+      cols.push({ key: `custom:${c.id}`, label: c.label, group: "Custom Fields", get: (m) => m.custom?.[c.id] || "" });
+    });
 
     (sizeSheet?.columns || []).forEach((c) => {
       cols.push({
@@ -103,7 +133,7 @@ export default function ExportScreen() {
     });
 
     return cols;
-  }, [sizeSheet, pwSheets, payTrackers, teams]);
+  }, [sizeSheet, pwSheets, payTrackers, teams, customCols]);
 
   const groupedCols = useMemo(() => {
     const g: Record<string, ExportCol[]> = {};

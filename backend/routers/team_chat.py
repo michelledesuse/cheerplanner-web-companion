@@ -584,7 +584,7 @@ async def list_chat_athletes(current_user=Depends(require_team_access)):
     is_owner = current_user["id"] == owner_id
     links = {l["roster_id"]: l async for l in db.athlete_chat_links.find({"household_id": h["id"]}, {"_id": 0})}
     out = []
-    async for m in db.roster.find({"user_id": {"$in": scope_ids}, "role": "athlete"}, {"_id": 0}):
+    async for m in db.roster.find({"user_id": {"$in": scope_ids}, "role": "athlete", "archived": {"$ne": True}}, {"_id": 0}):
         link = links.get(m["id"]) or {}
         is_guardian = is_owner or (my_email and my_email in _guardian_emails(m))
         out.append({

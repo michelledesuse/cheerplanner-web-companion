@@ -82,7 +82,7 @@ export default function ExpenseForm() {
 
   useEffect(() => {
     (async () => {
-      const [c, a] = await Promise.all([api.get("/expenses/categories"), api.get("/athletes")]);
+      const [c, a] = await Promise.all([api.get("/expenses/categories"), api.get("/athletes", { params: { archived: "billable" } })]);
       setBuiltinCats(c.data.categories);
       setAthletes(a.data);
       try { const ht = await api.get("/household/custom-types"); setCustomCats(ht.data.expense_categories || []); } catch (_) { /* ignore */ }

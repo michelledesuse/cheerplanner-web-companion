@@ -53,7 +53,7 @@ export default function PaymentDetail() {
     try {
       const t = await api.get<Tracker>(`/team/payments/${params.id}`);
       const sid = t.data.season_ids?.[0];
-      const r = await api.get<Member[]>("/roster", { params: sid ? { season_id: sid } : {} });
+      const r = await api.get<Member[]>("/roster", { params: { ...(sid ? { season_id: sid } : {}), archived: "billable" } });
       setTracker(t.data);
       // Attached to team(s)? Only people on those teams are on this tracker.
       const tids = t.data.team_ids || [];
@@ -223,7 +223,7 @@ export default function PaymentDetail() {
           {excluded ? <Ionicons name="remove" size={16} color={colors.textTertiary} /> : (paid ? <Ionicons name="checkmark" size={16} color="white" /> : null)}
         </View>
         <View style={{ flex: 1 }}>
-          <Text style={[styles.memberName, paid && styles.memberNamePaid, excluded && { color: colors.textTertiary }]}>{m.name}</Text>
+          <Text style={[styles.memberName, paid && styles.memberNamePaid, excluded && { color: colors.textTertiary }]}>{m.name}{(m as any).archived ? " (Archived)" : ""}</Text>
           {paid && !excluded && (
             <Text style={styles.memberDetail} numberOfLines={1}>
               {e?.amount_paid != null ? formatCurrency(e.amount_paid) : ""}

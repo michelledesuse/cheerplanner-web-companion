@@ -9,6 +9,7 @@ from core.models import (
 from core.security import get_current_user, require_visibility
 from core.helpers import (
     _household_user_ids, _waterfall_allocations, _refresh_expense_paid_flags, payments_season_query,
+    excluded_athlete_ids,
 )
 
 router = APIRouter(prefix="/api")
@@ -19,6 +20,11 @@ async def list_payments(athlete_id: Optional[str] = None, season_id: Optional[st
     q = await payments_season_query(await _household_user_ids(current_user["id"]), season_id)
     if athlete_id:
         q["athlete_id"] = athlete_id
+    else:
+        # Archived athletes whose balance was taken off the books drop out of the list.
+        excl = await excluded_athlete_ids(await _household_user_ids(current_user["id"]))
+        if excl:
+            q = {"$and": [q, {"athlete_id": {"$nin": excl}}]}
     docs = await db.payments.find(q, {"_id": 0}).sort("paid_on", -1).to_list(2000)
     return [PaymentEntry(**d) for d in docs]
 

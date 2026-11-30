@@ -615,8 +615,10 @@ async def _build_digest_sections(
     # --- Expense due ---
     if cats.get("expense_due", True):
         items: List[Dict[str, Any]] = []
+        from core.helpers import excluded_athlete_ids
+        _excl = await excluded_athlete_ids(member_ids)
         async for e in db.expenses.find(
-            {"user_id": {"$in": member_ids}, "paid": False, "due_date": {"$ne": None}}, {"_id": 0},
+            {"user_id": {"$in": member_ids}, "paid": False, "due_date": {"$ne": None}, "athlete_id": {"$nin": _excl}}, {"_id": 0},
         ):
             if not _within(e.get("due_date")):
                 continue

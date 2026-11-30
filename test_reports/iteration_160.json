@@ -1,0 +1,49 @@
+{
+  "summary": "Tested athlete + roster archive/restore (keep vs exclude balance), how archived people are left out of lists and totals, roster import template and import with custom columns, and the custom export column picker. Backend: 12/12 pytest passed. Frontend (375x667 web preview): athlete archive -> Archived(n) toggle -> archived card -> banner -> Restore works; roster archive -> roster-archived-toggle/row -> Restore works; payment tracker shows '(Archived)' for a kept-balance member; export shows the Details/Contact extras/Health/Custom Fields groups, and both CSV and XLSX downloads include the chosen custom and built-in fields while leaving out archived members. Money tab and payments/new still list active athletes. The only failure is 'Delete permanently' on web, where nothing happens (Alert.alert with buttons does nothing on react-native-web). No deprecated Expo packages were found. All ZZTEST data was cleaned up and demo data was not touched.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "core/scheduler.py:610 (daily digest / expense_due section)", "issue": "Does not call excluded_athlete_ids(), so unpaid expenses of athletes archived with keep_balance=false still appear in digest/push reminders. /api/reminders already excludes them correctly."},
+      {"endpoint": "routers/calendar.py:123, routers/inbox.py:650, routers/exports.py:26/96/123", "issue": "These db.athletes.find calls have no archive filter, so archived athletes still show in the family calendar athlete map, Smart Inbox athlete matching and family exports. Decide which of these should hide archived athletes."},
+      {"endpoint": "POST /api/import/commit (kind=roster)", "issue": "_build_roster_index matches against every roster member, archived ones included. Importing a row whose name matches an archived member updates that archived record without telling the user, and it stays hidden."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "Delete permanently (TeamHub edit person) and athlete delete", "issue": "On the web preview, tapping roster-delete-btn shows no dialog and deletes nothing. Alert.alert with buttons does nothing on react-native-web. This works on native iOS/Android, and the same pattern is used across the app. Reference: app/team/roster-new.tsx:191, app/athletes/[id].tsx:76", "testID": "roster-delete-btn", "priority": "LOW (web only)"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "/team/export, /team/roster, /team/roster-new", "issues": ["The floating star FAB at the bottom right overlaps the 'CSV (.csv)' format chip on the export screen, the right side of archived roster rows, and the area next to 'Delete permanently'. Add bottom padding or move the FAB on these screens."]},
+      {"screen": "/athletes/[id]", "issues": ["athlete-archive-btn is 36x36, below the 44pt minimum touch target. It matches the other header icon buttons; consider adding hitSlop."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_iter160_archive_and_roster_custom_fields.py",
+    "/app/backend/tests/_iter160_ui_setup.py",
+    "/app/test_reports/pytest/pytest_iter160.xml"
+  ],
+  "action_items": [
+    "Optional: give confirm dialogs a web fallback (window.confirm when Platform.OS === 'web') so 'Delete permanently' works on the web preview.",
+    "Leave keep_balance=false archived athletes out of the scheduler digest (core/scheduler.py ~610) using excluded_athlete_ids().",
+    "Decide whether calendar.py, inbox.py and exports.py should filter out archived athletes.",
+    "Roster import: skip archived members when matching names, or restore/flag them.",
+    "Move the FAB or add bottom padding so it doesn't cover the CSV chip and the archived rows."
+  ],
+  "critical_code_review_comments": [
+    "ArchiveSheet.tsx: the Option component is defined inside render, so it remounts on every render. The radio icon colour uses static colors.accent instead of the themed palette.",
+    "app/expenses/new.tsx:85 loads /athletes with the default (active only) filter. Editing an expense that belongs to a keep-balance archived athlete will not show that athlete in the picker.",
+    "The template endpoint gets columns via _team_hub_scope_user_ids, while GET /roster/columns uses _household_user_ids. This is consistent for the hub owner, but worth checking for co-parents and coaches."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iter160_archive_and_roster_custom_fields.py (new)",
+    "/app/backend/tests/_iter160_ui_setup.py (new)"
+  ],
+  "success_rate": {"backend": "100% (12/12)", "frontend": "95% (all requested flows pass; Delete permanently does nothing on web)"},
+  "seed_data_creation": "Created ZZTEST athletes, expenses, payments, roster members, a custom roster column, payment trackers and a temporary athlete_chat_links doc. All were deleted by id; Mongo shows 0 leftover ZZTEST records and 0 archived records.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login on the web: the landing page needs 'Sign in' tapped first, then the login-* testIDs, then guided-tour-skip. Wait about 1.2s after archive-sheet appears (slide animation) before tapping its options. The broadcast dry-run needs base_url, and athlete recipients use parent_phone. Run `python tests/_iter160_ui_setup.py setup|cleanup` to create and remove UI test data.",
+  "rca_of_issue": "Delete permanently on web: react-native-web's Alert.alert does nothing, so the destructive onPress never runs. Native builds are not affected."
+}

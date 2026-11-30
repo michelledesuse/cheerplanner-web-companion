@@ -90,6 +90,8 @@ export default function RosterScreen() {
   const router = useRouter();
   const { filterSeasonId } = useSeason();
   const [members, setMembers] = useState<RosterMember[]>([]);
+  const [archivedMembers, setArchivedMembers] = useState<RosterMember[]>([]);
+  const [showArchived, setShowArchived] = useState(false);
   const [teams, setTeams] = useState<{ id: string; name: string; color?: string | null }[]>([]);
   const [teamFilter, setTeamFilter] = useState<string[]>([]); // empty=all, "none"=unassigned
   const [loading, setLoading] = useState(true);
@@ -221,6 +223,9 @@ export default function RosterScreen() {
       ]);
       setMembers(r.data);
       setTeams(tr.data || []);
+      api.get<RosterMember[]>("/roster", { params: { archived: "only" } })
+        .then((ar) => setArchivedMembers((ar.data || []).filter((m) => m.role !== "parent")))
+        .catch(() => {});
     } finally { setLoading(false); setRefreshing(false); }
   }, [filterSeasonId]);
 
@@ -426,6 +431,27 @@ export default function RosterScreen() {
               );})}
             </View>
           ))}
+          {!selectMode && archivedMembers.length > 0 && (
+            <>
+              <TouchableOpacity style={styles.archivedToggle} onPress={() => setShowArchived((v) => !v)} testID="roster-archived-toggle">
+                <Ionicons name="archive-outline" size={16} color={colors.textSecondary} />
+                <Text style={styles.archivedToggleText}>Archived ({archivedMembers.length})</Text>
+                <Ionicons name={showArchived ? "chevron-up" : "chevron-down"} size={16} color={colors.textSecondary} />
+              </TouchableOpacity>
+              {showArchived && archivedMembers.map((m) => (
+                <TouchableOpacity key={m.id} style={[styles.card, { opacity: 0.7 }]} onPress={() => openMember(m)} testID={`roster-archived-row-${m.id}`}>
+                  <View style={styles.avatar}><Text style={styles.avatarText}>{(m.name || "?")[0]?.toUpperCase()}</Text></View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.name}>{m.name}</Text>
+                    <Text style={styles.parentLine}>
+                      {(ROLE_LABEL[m.role] || m.role)} · {(m as any).archive_keep_balance === false ? "balance left out" : "balance still counts"} · tap to restore or delete
+                    </Text>
+                  </View>
+                  <Ionicons name="chevron-forward" size={18} color={colors.textTertiary} />
+                </TouchableOpacity>
+              ))}
+            </>
+          )}
         </ScrollView>
       )}
 
@@ -592,6 +618,8 @@ const makeStyles = (c: ThemePalette) => ({
   roleBadgeText: { color: c.accent, fontSize: 9, fontWeight: "800", letterSpacing: 0.5 },
   newBadge: { backgroundColor: c.success || c.accent, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2 },
   newBadgeText: { color: "white", fontSize: 9, fontWeight: "800", letterSpacing: 0.5 },
+  archivedToggle: { flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: spacing.md, minHeight: 44 },
+  archivedToggleText: { ...typography.caption, color: c.textSecondary, fontWeight: "700" },
   reviewBanner: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: c.accentSubtle, borderWidth: 1, borderColor: c.accent + "55", borderRadius: radius.lg, padding: spacing.md, marginBottom: spacing.md },
   reviewBannerText: { ...typography.caption, color: c.textPrimary, fontWeight: "700", flex: 1 },
   parentLine: { ...typography.caption, color: c.textSecondary, marginTop: 2 },

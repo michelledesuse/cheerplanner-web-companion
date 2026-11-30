@@ -1,7 +1,7 @@
 import React, { useCallback, useState } from "react";
 import {
   View, Text, ScrollView, TouchableOpacity, ActivityIndicator,
-  RefreshControl, Alert, Image,
+  RefreshControl, Alert, Image, Platform,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
@@ -13,9 +13,10 @@ import { useThemedStyles } from "@/src/hooks/useThemedStyles";
 import { formatCurrency, formatDate, todayISO } from "@/src/utils/format";
 import ApplyPaymentSheet from "@/src/components/ApplyPaymentSheet";
 import TeamAvatar from "@/src/components/TeamAvatar";
+import ArchiveSheet from "@/src/components/ArchiveSheet";
 
 type Team = { id: string; name: string; color?: string | null; logo_image?: string | null };
-type Athlete = { id: string; name: string; team?: string; gym?: string; team_ids?: string[] | null; avatar_color?: string; avatar_image?: string | null; competition_ids?: string[] };
+type Athlete = { id: string; name: string; team?: string; gym?: string; team_ids?: string[] | null; avatar_color?: string; avatar_image?: string | null; competition_ids?: string[]; archived?: boolean; archive_keep_balance?: boolean };
 type Expense = { id: string; category: string; amount: number; paid_amount?: number; balance_due?: number; note?: string; incurred_on: string; due_date?: string; paid: boolean };
 type Payment = { id: string; amount: number; paid_on: string; method?: string; note?: string; applied_expense_ids?: string[]; allocations?: { expense_id: string; amount: number }[] };
 type Competition = { id: string; name: string; location?: string; event_date: string };
@@ -36,12 +37,13 @@ export default function AthleteDetail() {
   const [refreshing, setRefreshing] = useState(false);
   const [savingComps, setSavingComps] = useState(false);
   const [applySheet, setApplySheet] = useState<Expense | null>(null);
+  const [archiveOpen, setArchiveOpen] = useState(false);
 
   const load = useCallback(async () => {
     if (!id) return;
     try {
       const [a, e, p, c, s] = await Promise.all([
-        api.get<Athlete[]>("/athletes"),
+        api.get<Athlete[]>("/athletes", { params: { archived: "all" } }),
         api.get<Expense[]>(`/expenses?athlete_id=${id}`),
         api.get<Payment[]>(`/payments?athlete_id=${id}`),
         api.get<Competition[]>("/competitions"),
@@ -71,13 +73,25 @@ export default function AthleteDetail() {
   const unpaidBalance = expenses.reduce((s, e) => s + Number(e.balance_due ?? Math.max(0, Number(e.amount || 0) - Number(e.paid_amount || 0))), 0);
 
   const removeAthlete = () => {
-    Alert.alert("Delete athlete?", "This removes all expenses & payments for this athlete.", [
+    const msg = "This removes the athlete and all of their expenses & payments. To keep their history, archive them instead.";
+    const doDelete = async () => { await api.delete(`/athletes/${id}`); router.back(); };
+    if (Platform.OS === "web") {
+      if (typeof window !== "undefined" && window.confirm(`Delete athlete permanently? ${msg}`)) doDelete();
+      return;
+    }
+    Alert.alert("Delete athlete permanently?", msg, [
       { text: "Cancel", style: "cancel" },
-      { text: "Delete", style: "destructive", onPress: async () => {
-        await api.delete(`/athletes/${id}`);
-        router.back();
-      }},
+      { text: "Delete", style: "destructive", onPress: doDelete },
     ]);
+  };
+
+  const restore = async () => {
+    try {
+      await api.post(`/athletes/${id}/restore`);
+      load();
+    } catch (e: any) {
+      Alert.alert("Couldn't restore", e?.response?.data?.detail || "Please try again.");
+    }
   };
 
   const deleteExpense = async (eid: string) => {
@@ -153,11 +167,42 @@ export default function AthleteDetail() {
           >
             <Ionicons name="create-outline" size={20} color={colors.textPrimary} />
           </TouchableOpacity>
+          {!athlete?.archived && (
+            <TouchableOpacity onPress={() => setArchiveOpen(true)} style={styles.iconBtn} testID="athlete-archive-btn" accessibilityLabel="Archive athlete">
+              <Ionicons name="archive-outline" size={20} color={colors.textPrimary} />
+            </TouchableOpacity>
+          )}
           <TouchableOpacity onPress={removeAthlete} style={styles.iconBtn} testID="athlete-delete-btn">
             <Ionicons name="trash-outline" size={20} color={colors.dangerText} />
           </TouchableOpacity>
         </View>
       </View>
+      {athlete?.archived && (
+        <View style={styles.archivedBanner} testID="athlete-archived-banner">
+          <Ionicons name="archive" size={16} color={colors.textSecondary} />
+          <Text style={styles.archivedText}>
+            Archived{athlete.archive_keep_balance === false ? " · balance left out of totals" : " · balance still counts"}
+          </Text>
+          <TouchableOpacity onPress={restore} style={styles.restoreBtn} testID="athlete-restore-btn">
+            <Text style={styles.restoreText}>Restore</Text>
+          </TouchableOpacity>
+        </View>
+      )}
+      <ArchiveSheet
+        visible={archiveOpen}
+        name={athlete?.name || "this athlete"}
+        hidesFrom="your athlete list, pickers and reminders"
+        onClose={() => setArchiveOpen(false)}
+        onConfirm={async (keep) => {
+          try {
+            await api.post(`/athletes/${id}/archive`, { keep_balance: keep });
+            setArchiveOpen(false);
+            router.back();
+          } catch (e: any) {
+            Alert.alert("Couldn't archive", e?.response?.data?.detail || "Please try again.");
+          }
+        }}
+      />
 
       <ScrollView
         contentContainerStyle={{ padding: spacing.lg, paddingBottom: 140 }}
@@ -503,6 +548,10 @@ const makeStyles = () => ({
   header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.border },
   iconBtn: { width: 36, height: 36, borderRadius: 10, alignItems: "center", justifyContent: "center", backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border },
   headerTitle: { ...typography.h3, color: colors.textPrimary, flex: 1, textAlign: "center", marginHorizontal: spacing.md },
+  archivedBanner: { flexDirection: "row", alignItems: "center", gap: 8, marginHorizontal: spacing.lg, marginBottom: spacing.sm, paddingHorizontal: spacing.md, paddingVertical: 8, borderRadius: radius.md, backgroundColor: colors.cardSubtle, borderWidth: 1, borderColor: colors.border },
+  archivedText: { ...typography.caption, color: colors.textSecondary, flex: 1, fontWeight: "600" },
+  restoreBtn: { paddingHorizontal: 14, minHeight: 36, justifyContent: "center", borderRadius: radius.pill, backgroundColor: colors.accent },
+  restoreText: { color: "white", fontWeight: "700", fontSize: 13 },
   summaryCard: { backgroundColor: colors.card, borderRadius: radius.xl, padding: spacing.xl, alignItems: "center", borderWidth: 1, borderColor: colors.border },
   avatar: { width: 64, height: 64, borderRadius: 22, alignItems: "center", justifyContent: "center", marginBottom: spacing.md, overflow: "hidden" },
   avatarText: { color: "white", fontSize: 28, fontWeight: "800" },

@@ -93,7 +93,7 @@ def _summary(tracker: dict, roster_total: int, excluded_in_roster: int = 0) -> d
 async def _tracker_roster_query(member_ids: List[str], season_id: str | None = None, team_ids: List[str] | None = None) -> dict:
     """Non-parent roster people a tracker applies to — the whole roster, or
     only people on the tracker's team(s) when it's attached to teams."""
-    q = await roster_season_query(member_ids, season_id)
+    q = await roster_season_query(member_ids, season_id, "billable")
     q["role"] = {"$ne": "parent"}
     if team_ids:
         q["team_ids"] = {"$in": list(team_ids)}

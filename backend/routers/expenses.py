@@ -14,6 +14,7 @@ from core.models import (
 from core.security import get_current_user, require_visibility
 from core.helpers import (
     _household_user_ids, _build_paid_map, _expense_with_balance, season_date_query,
+    excluded_athlete_ids,
 )
 
 router = APIRouter(prefix="/api")
@@ -33,6 +34,11 @@ async def list_expenses(
     q = await season_date_query(await _household_user_ids(current_user["id"]), season_id, "due_date")
     if athlete_id:
         q["athlete_id"] = athlete_id
+    else:
+        # Archived athletes whose balance was taken off the books drop out of the list.
+        excl = await excluded_athlete_ids(await _household_user_ids(current_user["id"]))
+        if excl:
+            q = {"$and": [q, {"athlete_id": {"$nin": excl}}]}
     docs = await db.expenses.find(q, {"_id": 0}).sort([("incurred_on", 1), ("created_at", 1)]).to_list(2000)
     paid_map = await _build_paid_map(current_user["id"])
     return [_expense_with_balance(d, paid_map) for d in docs]

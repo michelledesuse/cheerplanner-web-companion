@@ -116,7 +116,7 @@ export default function ExpensesTab() {
     try {
       const sp = filterSeasonId ? { params: { season_id: filterSeasonId } } : undefined;
       const [a, e, p, f] = await Promise.all([
-        api.get<Athlete[]>("/athletes", sp),
+        api.get<Athlete[]>("/athletes", { params: { ...(sp?.params || {}), archived: "billable" } }),
         api.get<Expense[]>("/expenses", sp),
         api.get<Payment[]>("/payments", sp),
         api.get<Fundraiser[]>("/fundraisers", sp),

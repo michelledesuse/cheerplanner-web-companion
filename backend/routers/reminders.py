@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, Query
 
 from core.db import db
 from core.security import get_current_user
-from core.helpers import _household_user_ids, parse_date
+from core.helpers import _household_user_ids, parse_date, excluded_athlete_ids
 
 router = APIRouter(prefix="/api")
 
@@ -18,10 +18,11 @@ async def reminders(today: Optional[str] = Query(None, description="Device-local
     items = []
 
     member_ids = await _household_user_ids(current_user["id"])
+    excl = await excluded_athlete_ids(member_ids)
 
     # Unpaid expenses with due date
     async for d in db.expenses.find(
-        {"user_id": {"$in": member_ids}, "due_date": {"$ne": None}, "paid": False}, {"_id": 0}
+        {"user_id": {"$in": member_ids}, "due_date": {"$ne": None}, "paid": False, "athlete_id": {"$nin": excl}}, {"_id": 0}
     ):
         due = parse_date(d.get("due_date"))
         if not due:
