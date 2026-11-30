@@ -1,0 +1,26 @@
+{
+  "summary": "Frontend re-verify (mobile 390x844) of the amountTyped refinement. payments/new: with the amount empty, ticking a $100 expense gave 100.00, ticking a $30 expense gave 130.00, unticking it gave 100.00 and re-ticking gave 130.00, so suggestions follow the selection. After typing 50, untick/tick of both expenses kept 50. Saved: a $50 payment applied to both. The backend waterfall put all 50 on the first expense (ZZTEST_pay paid 50, balance 50, not paid; the $30 expense untouched). Edit /payments/new?id=... loaded 50 and stayed 50 through untick, tick-another and restore. ApplyFundraiserSheet: picking $100 suggested 100.00 ('Apply $100.00'). Picking $30 without typing suggested 30.00 ('Apply $30.00'), which fixes the iter158 LOW bug. Picking $100 again gave 100.00. Typing 50 then picking $30 and then $100 kept 50. Submit applied exactly 50 (expense balance 50, fundraiser applied 50, available 150, UI '$150.00 left'). Regression: on the ApplyPaymentSheet, a manual 40 on a $100 expense left $60 remaining (backend paid 40, balance 60). All PASS. All ZZTEST data was deleted by id (3 payments, 4 expenses, 1 fundraiser, all HTTP 200). No deprecated Expo packages in the files tested.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "payments/new", "issues": ["Low, already existed: the 'Total selected' helper adds up the full e.amount, not balance_due (new.tsx:126-128). It still showed $130.00 while the payment was $50."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/_iter158_helper.py"],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "amountTyped logic is correct. If the user clears the field (''), amountTyped resets to false and suggestions start again, which is sensible.",
+    "Minor: in payments/new, unticking every expense while not typed leaves the last suggestion in the field, because total=0 skips setAmount. This is harmless.",
+    "setAmount is still called inside the setAppliedIds updater (it is a side effect inside the updater). It is idempotent, so it is fine."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (not requested)", "frontend": "100% (4/4 flows)"},
+  "seed_data_creation": "Created 4 ZZTEST expenses and 1 ZZTEST Fund through the helper, plus 3 payments through the UI. All deleted by id.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Same as iter158: skip the guided-tour-skip overlay after login. The ApplyFundraiserSheet slides in, so wait about 1.5s and call scroll_into_view_if_needed before clicking rows. The helper (copy with a different STATE path) does setup, inspect and cleanup; export EXPO_PUBLIC_BACKEND_URL first.",
+  "rca_of_issue": "Verified: the amountTyped flag lets suggestions follow the selection until the user types an amount."
+}

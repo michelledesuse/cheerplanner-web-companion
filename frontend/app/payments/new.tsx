@@ -30,6 +30,9 @@ export default function PaymentForm() {
   const isEdit = !!editingId;
 
   const [amount, setAmount] = useState(params.amount || "");
+  // True once an amount came from the user (typed, passed in, or an existing payment) —
+  // ticking expenses then never overwrites it.
+  const [amountTyped, setAmountTyped] = useState(!!params.amount);
   const [paidOn, setPaidOn] = useState(todayISO());
   const [method, setMethod] = useState("Card");
   const [note, setNote] = useState("");
@@ -59,6 +62,7 @@ export default function PaymentForm() {
           if (p) {
             setSelectedIds(new Set([p.athlete_id]));
             setAmount(String(p.amount));
+            setAmountTyped(true);
             setPaidOn(p.paid_on || "");
             setMethod(p.method || "Card");
             setNote(p.note || "");
@@ -95,15 +99,15 @@ export default function PaymentForm() {
     setAppliedIds((s) => {
       const next = new Set(s);
       if (next.has(id)) next.delete(id); else next.add(id);
-      // Auto-populate the amount from the sum of remaining-balances on the
-      // selected expenses (use full amount when balance isn't known yet).
+      // Suggest the selected balances ONLY while the amount is still blank —
+      // never overwrite an amount the user typed (a $50 payment stays $50).
       const total = unpaidExpenses
         .filter((e) => next.has(e.id))
         .reduce((sum, e) => sum + Number(
           // PaidMapAware: prefer `balance_due` if expense list endpoint surfaced it
           (e as any).balance_due ?? e.amount ?? 0,
         ), 0);
-      if (total > 0) setAmount(total.toFixed(2));
+      if (total > 0 && !amountTyped) setAmount(total.toFixed(2));
       return next;
     });
   };
@@ -223,7 +227,7 @@ export default function PaymentForm() {
             Amount (USD) {selectedCount > 1 && splitMode === "equal" ? "— total to split" : ""}
             {selectedCount > 1 && splitMode === "same" ? "— per athlete" : ""}
           </Text>
-          <TextInput style={styles.input} value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="0.00" placeholderTextColor={colors.textTertiary} testID="payment-amount-input" />
+          <TextInput style={styles.input} value={amount} onChangeText={(v) => { setAmount(v); setAmountTyped(v.trim() !== ""); }} keyboardType="decimal-pad" placeholder="0.00" placeholderTextColor={colors.textTertiary} testID="payment-amount-input" />
 
           <Text style={styles.label}>Date paid</Text>
           <DateField value={paidOn} onChange={setPaidOn} testID="payment-date-input" />

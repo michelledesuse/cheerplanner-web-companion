@@ -1,0 +1,31 @@
+{
+  "summary": "Frontend UI test (mobile 390x844) of the partial-apply fix. FIX 1 (payments/new toggleApply): typed $50, then ticked a $100 expense; the amount stayed 50 and saving created a $50 payment. The expense showed $50.00 remaining with a partial progress bar and was not marked paid (backend paid_amount 50, balance_due 50). With the amount empty, ticking the expense still suggested 100.00. PASS. FIX 2 (ApplyFundraiserSheet pickExpense): picking a $100 expense suggested 100.00. Changed it to 50, picked a $30 expense and then the first one again, and 50 was kept. Submit showed 'Apply $50.00'. Result: expense balance $50, fundraiser applied 50, available 200 -> 150 (UI shows '$150.00 left'). PASS. Regression: ApplyPaymentSheet on an expense row with a manual partial of 40 on a $100 expense left $60 remaining. Fundraiser source with 10 on a $30 expense left $20 remaining, and the fundraiser available dropped by exactly 10. Bulk 2-athlete payment of $20 split equally created 2 x $10 payments. All PASS. All test data was deleted by id afterwards. No deprecated Expo packages in the files tested.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "ApplyFundraiserSheet pickExpense", "issue": "The auto-suggested amount carries over when the user switches expenses without typing anything. Example: pick a $100 expense (suggests 100.00), then pick a $30 expense. The field still shows 100.00 and the button reads 'Apply $100.00'. The backend caps the payment at the $30 balance, so the data stays correct, but the button label is wrong. Possible fix: track a userEdited flag and re-suggest while it is false. Reference: src/components/ApplyFundraiserSheet.tsx:58-65", "testID": "apply-fund-amount", "priority": "LOW"},
+      {"component": "payments/new toggleApply", "issue": "Same carry-over in the payment form. Once the first ticked expense fills the empty amount, ticking more expenses no longer adds their balances (before the fix it summed them), and unticking leaves the old amount. This follows from the requested fix, but adding up several expenses is now manual. Reference: app/payments/new.tsx:94-109", "testID": "payment-amount-input", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "payments/new", "issues": ["The 'Total selected' helper adds up the full e.amount instead of the remaining balance_due. It showed $100.00 for a $100 expense even though the payment is $50. This was already the case before the fix (new.tsx:122-124)."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/_iter158_helper.py"],
+  "action_items": [
+    "Optional (LOW): in ApplyFundraiserSheet and payments/new, re-suggest the amount while the user has not typed one, instead of only while the field is empty. Then a suggestion that was never edited follows the selected expense.",
+    "Delete leftover expense a84470f4-b2fb-4846-b3b7-ba7630d02011 (note 'ZZTEST partial', $100, created 18:46 before this run, probably from your curl check). It is still in the demo account."
+  ],
+  "critical_code_review_comments": [
+    "Both fixes are minimal and correct. The backend apply-payment caps at min(amount, remaining, fundraiser available), so overpaying is not possible.",
+    "payments/new toggleApply reads `amount` from the render closure inside the setAppliedIds updater. That works here, but the setAmount side effect inside a state updater may run twice under React StrictMode. No harm, because the value is the same each time."
+  ],
+  "updated_files": ["/app/backend/tests/_iter158_helper.py (new test helper only)"],
+  "success_rate": {"backend": "N/A (not requested)", "frontend": "100% (5/5 flows)"},
+  "seed_data_creation": "Created 5 ZZTEST expenses (including 1 orphan from a failed setup run), 1 'ZZTEST Fund' fundraiser and 6 payments. All deleted by id (HTTP 200).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login demo@cheerplanner.app. A GuidedTour overlay ('Welcome to CheerPlanner', testID guided-tour-skip) appears after login and blocks clicks, even force clicks, so click skip first. A rating prompt appears after saving a payment. Helper script /app/backend/tests/_iter158_helper.py setup|inspect|cleanup (export EXPO_PUBLIC_BACKEND_URL first).",
+  "rca_of_issue": "Root cause: toggleApply and pickExpense always overwrote the amount field with the expense balance. Fixed by suggesting only when the field is empty (amount not > 0). Verified working."
+}

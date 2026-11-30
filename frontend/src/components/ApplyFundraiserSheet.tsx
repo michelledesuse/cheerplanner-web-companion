@@ -29,6 +29,7 @@ export default function ApplyFundraiserSheet({ visible, onClose, fundraiser, onA
   const [submitting, setSubmitting] = useState(false);
   const [selectedExpense, setSelectedExpense] = useState<Expense | null>(null);
   const [amount, setAmount] = useState("");
+  const [amountTyped, setAmountTyped] = useState(false);
 
   const available = Number(fundraiser?.available ?? Math.max(0, Number(fundraiser?.amount_raised || 0) - Number(fundraiser?.applied_amount || 0)));
 
@@ -51,12 +52,15 @@ export default function ApplyFundraiserSheet({ visible, onClose, fundraiser, onA
     if (visible) {
       setSelectedExpense(null);
       setAmount("");
+      setAmountTyped(false);
       load();
     }
   }, [visible, load]);
 
   const pickExpense = (e: Expense) => {
     setSelectedExpense(e);
+    // Only suggest an amount until the user types their own — keep what they typed.
+    if (amountTyped) return;
     const balance = Number(e.balance_due || 0);
     const suggested = Math.min(balance, available);
     setAmount(suggested.toFixed(2));
@@ -145,7 +149,7 @@ export default function ApplyFundraiserSheet({ visible, onClose, fundraiser, onA
               <TextInput
                 style={styles.input}
                 value={amount}
-                onChangeText={setAmount}
+                onChangeText={(v) => { setAmount(v); setAmountTyped(v.trim() !== ""); }}
                 keyboardType="decimal-pad"
                 placeholder="0.00"
                 placeholderTextColor={colors.textTertiary}
