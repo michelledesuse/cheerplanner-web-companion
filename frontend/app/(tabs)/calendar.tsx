@@ -18,6 +18,7 @@ import TeamAvatar from "@/src/components/TeamAvatar";
 import WeatherBadge from "@/src/components/WeatherBadge";
 import DateJumpDropdown from "@/src/components/DateJumpDropdown";
 import HomeButton from "@/src/components/HomeButton";
+import LiveClock from "@/src/components/LiveClock";
 import FilterChipRow from "@/src/components/FilterChipRow";
 import ActiveFiltersBar from "@/src/components/ActiveFiltersBar";
 import { toggleId } from "@/src/utils/filters";
@@ -272,7 +273,10 @@ export default function CalendarTab() {
   return (
     <SafeAreaView style={styles.safe} edges={["top"]}>
       <View style={styles.headerBar}>
-        <Text style={styles.headerTitle}>Calendar</Text>
+        <View style={{ flexShrink: 1, gap: 4 }}>
+          <Text style={styles.headerTitle}>Calendar</Text>
+          <LiveClock testID="calendar-clock" />
+        </View>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           <HomeButton />
           {selected !== todayISO() && (

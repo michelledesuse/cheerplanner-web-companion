@@ -763,3 +763,4 @@ Get exact current paths from user before building W2.
 ## Session update — Time zone "today" fix
 - BUG (prod): app showed tomorrow's date/weekday in the evening in US time zones. Cause: "today" was computed in UTC (`toISOString().slice(0,10)`).
 - FIX: `todayISO()` + new `localISO(d)` in src/utils/format.ts use device-local date; replaced all inline UTC "today" usages (calendar, team calendar, schedule, expenses, athlete detail, inbox, seasons, chat quick-add, season banner). Backend `/api/dashboard` + `/api/reminders` accept `?today=YYYY-MM-DD` (device-local) so "due today"/days-until match the user's day; weather allows 1 day of slack.
+- DONE: Live clock (src/components/LiveClock.tsx) — date + time in device-local time zone, ticks each minute. Shown on Home (testID dashboard-clock) and Calendar header (testID calendar-clock).

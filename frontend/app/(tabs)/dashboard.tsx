@@ -22,6 +22,7 @@ import SeasonNudge from "@/src/components/SeasonNudge";
 import ActivityBanner from "@/src/components/ActivityBanner";
 import { useAuth } from "@/src/context/AuthContext";
 import { useTheme } from "@/src/context/ThemeContext";
+import LiveClock from "@/src/components/LiveClock";
 import { colors, radius, spacing, typography, shadow } from "@/src/theme";
 import { useThemedStyles, type ThemePalette } from "@/src/hooks/useThemedStyles";
 import { formatCurrency, formatDateLong, daysBetween, todayISO } from "@/src/utils/format";
@@ -123,6 +124,7 @@ export default function DashboardScreen() {
           <View style={{ flex: 1, marginRight: spacing.md, minWidth: 0 }}>
             <Text style={styles.greeting} numberOfLines={1}>Hi {user?.name || user?.email?.split("@")[0]}</Text>
             <Text style={styles.subGreeting} numberOfLines={1}>Here's your cheer season at a glance</Text>
+            <View style={{ marginTop: 6 }}><LiveClock testID="dashboard-clock" /></View>
             <View style={{ marginTop: 4 }}><LiveDot /></View>
           </View>
           <TouchableOpacity
