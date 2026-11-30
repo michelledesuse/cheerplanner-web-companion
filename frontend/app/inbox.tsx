@@ -44,6 +44,9 @@ const KIND_ICON: Record<string, keyof typeof Ionicons.glyphMap> = {
 };
 
 const normName = (s?: string) => (s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+// Upper-case only the first letter. (Don't use textTransform "capitalize": on iOS it
+// lower-cases the rest, turning "UCA All Star Nationals" into "Uca All Star Nationals".)
+const capFirst = (s?: string) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : "");
 
 const tripDate = (data: any): string | null => {
   for (const k of ["depart_time", "check_in", "pickup_at"]) {
@@ -581,7 +584,7 @@ export default function InboxScreen() {
                   <View style={styles.badgeRow}>
                     <View style={styles.badge}>
                       <Text style={styles.badgeText}>
-                        {d.kind === "booking" ? (d.data?.type || "travel") : d.kind === "unknown" ? "unknown" : d.kind}
+                        {capFirst(d.kind === "booking" ? (d.data?.type || "travel") : d.kind === "unknown" ? "unknown" : d.kind)}
                       </Text>
                     </View>
                     {d.source === "email" && <Ionicons name="mail" size={12} color={colors.textTertiary} />}
@@ -708,7 +711,7 @@ export default function InboxScreen() {
                         }))}
                         testID={`inbox-booking-type-${t}`}
                       >
-                        <Text style={[styles.chipText, form.type === t && styles.chipTextActive]}>{t}</Text>
+                        <Text style={[styles.chipText, form.type === t && styles.chipTextActive]}>{capFirst(t)}</Text>
                       </TouchableOpacity>
                     ))}
                   </View>
@@ -746,7 +749,7 @@ export default function InboxScreen() {
                         style={[styles.chip, form.method === m && styles.chipActive]}
                         onPress={() => setForm((f: any) => ({ ...f, method: m }))}
                       >
-                        <Text style={[styles.chipText, form.method === m && styles.chipTextActive]}>{m}</Text>
+                        <Text style={[styles.chipText, form.method === m && styles.chipTextActive]}>{capFirst(m)}</Text>
                       </TouchableOpacity>
                     ))}
                   </View>
@@ -805,7 +808,7 @@ export default function InboxScreen() {
                         style={[styles.chip, form.category === c && styles.chipActive]}
                         onPress={() => setForm((f: any) => ({ ...f, category: c }))}
                       >
-                        <Text style={[styles.chipText, form.category === c && styles.chipTextActive]}>{c}</Text>
+                        <Text style={[styles.chipText, form.category === c && styles.chipTextActive]}>{capFirst(c)}</Text>
                       </TouchableOpacity>
                     ))}
                   </View>
@@ -941,7 +944,7 @@ const makeStyles = () => ({
   draftIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.accentSubtle, alignItems: "center" as const, justifyContent: "center" as const },
   badgeRow: { flexDirection: "row" as const, alignItems: "center" as const, gap: 6, marginBottom: 4 },
   badge: { backgroundColor: colors.accentSubtle, paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.sm },
-  badgeText: { ...typography.caption, color: colors.accent, fontWeight: "700" as const, textTransform: "capitalize" as const },
+  badgeText: { ...typography.caption, color: colors.accent, fontWeight: "700" as const },
   draftSummary: { ...typography.bodyMedium, color: colors.textPrimary, marginBottom: spacing.sm },
   draftActions: { flexDirection: "row" as const, alignItems: "center" as const, gap: 12 },
   reviewBtn: { backgroundColor: colors.accent, paddingHorizontal: spacing.md, paddingVertical: 8, borderRadius: radius.md },
@@ -957,7 +960,7 @@ const makeStyles = () => ({
   chipWrap: { flexDirection: "row" as const, flexWrap: "wrap" as const, gap: 8 },
   chip: { paddingHorizontal: spacing.md, paddingVertical: 8, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.card },
   chipActive: { backgroundColor: colors.accent, borderColor: colors.accent },
-  chipText: { ...typography.caption, color: colors.textSecondary, textTransform: "capitalize" as const },
+  chipText: { ...typography.caption, color: colors.textSecondary },
   chipTextActive: { color: "#fff", fontWeight: "700" as const },
   fieldInput: { ...typography.body, color: colors.textPrimary, borderWidth: 1, borderColor: colors.border, borderRadius: radius.md, paddingHorizontal: spacing.md, paddingVertical: 10, backgroundColor: colors.card },
   detailBox: { backgroundColor: colors.card, borderRadius: radius.md, borderWidth: 1, borderColor: colors.border, padding: spacing.md, marginTop: spacing.md, gap: 4 },

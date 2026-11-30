@@ -653,7 +653,7 @@ Get exact current paths from user before building W2.
 ## Backlog — queued by user (DO NOT START until user says so)
 - [QUEUED] Reorderable Team Hub tiles: let the user drag/arrange the Team Hub buttons into their preferred order (persist per user).
 - [QUEUED] Rebrand naming: "Team Hub" -> "TeamHub" and "Team Chat" -> "TeamChat" (update UI labels/headers/tiles; keep routes).
-- [QUEUED — "soon"] Competition name casing: names must display exactly as typed everywhere (e.g. "UCA All Star Nationals" currently shows as "Uca All Star Nationals" on selection chips/buttons and other screens). No auto-capitalization changes; do not modify other features.
+- DONE: Competition name casing (removed iOS textTransform capitalize in inbox chips/badges; capFirst helper for fixed labels): names must display exactly as typed everywhere (e.g. "UCA All Star Nationals" currently shows as "Uca All Star Nationals" on selection chips/buttons and other screens). No auto-capitalization changes; do not modify other features.
 - [QUEUED — "soon", added Jun 2026] Custom roster export: let the user pick ANY roster field to include, including every custom field they've added to the roster (all fields must be available as export options).
 - [QUEUED — "soon", added Jun 2026] Roster templates (import/download templates) must include the user's custom roster fields as columns.
 - [QUEUED] Bottom nav rework: remove the "Schedule" tab from the bottom menu; keep/shift "Calendar" and "Team" over; add a "Settings" tab to the bottom menu. Remove the Settings icon from the top of pages (since Settings will live in the bottom nav going forward).
