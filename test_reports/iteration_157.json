@@ -1,0 +1,38 @@
+{
+  "summary": "Smart Inbox travel import -> structured fields tested end-to-end with REAL gpt-5.4 parsing. Backend pytest 8/8 PASS: Southwest email -> exactly 1 booking draft (flight; no duplicate payment draft), provider 'Southwest Airlines', conf 8KQ2ZP, cost 524.7, 2 segments (1427 BWI->MCO 02-20 06:05/08:30 outbound; 2210 MCO->BWI 02-23 16:40/18:55 return), notes = leftovers only (Rapid Rewards #, fare class, card, bags). Hotel+car email -> 2 drafts with all fields correct (Marriott address/check-in 16:00/check-out 11:00/84412907/689.40; Enterprise MCO pickup 09:00 / dropoff 14:00 / 1188042773 / 214.37). Confirm with edited segments -> GET /api/bookings shows flat flight_number/depart_*/return_* derived from segments. UI (390x844): Southwest draft review pre-fills Airline, Confirmation, Total cost, 2 leg cards (airline/flight#/from/to/date/time, Departing/Returning chips), notes; edited leg0 flight # -> 9999, depart hour -> 7 AM, notes; picked Summit chip; merge picker appeared -> 'Add as new flight card'; competition detail shows 'Southwest Airlines 9999 · Departs 02-20-2026 7:05 AM', return 2210, $524.70, edited notes. Hotel review (name/conf/cost/address/check-in+time/check-out+time/notes) and car review (company/pickup loc/date/time, drop-off loc/date/time, notes) all pre-filled; edited hotel check-in time -> 3 PM and car drop-off location -> both persisted correctly. Type chips switch field sets. Regression: expense + payment drafts pre-fill (athlete auto-match, category, method, auto-apply expense) and save 200; competition draft review renders all fields (not confirmed to avoid touching seeded comps). Only minor UI issues found. No deprecated Expo packages detected.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/inbox/parse (Southwest)", "issue": "LLM puts the whole round-trip fare into fare.outbound (2 x ($206.28+$56.07), paid 524.70) and zeros in fare.return, so the saved card shows 'Departing airfare · $524.70' for a round-trip total. Totals are correct; label is misleading. Consider prompting: when the fare isn't split per direction, keep it as one total (or label as 'Round-trip airfare' in UI when return leg is empty)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "BookingReviewFields Input (multiline: Address / Notes)", "issue": "On web the multiline TextInput (minHeight 70) overflows its wrapper View {flex:1} in a column layout, so the next label ('Check-in' under Address) sits flush against/overlapping the field bottom (gap ~1px vs 33px for single-line fields). Fix: apply flex:1 only when the Input is inside a row (leg cards) or use flexGrow:1/minWidth:0 instead. Ref: /app/frontend/src/components/inbox/BookingReviewFields.tsx:114", "testID": "inbox-booking-address", "priority": "LOW"},
+      {"component": "BookingReviewFields type switch", "issue": "Switching a hotel/car draft to Flight shows zero leg cards (bookingFormFromDraft only seeds a blank leg when the parsed type is flight), user must tap 'Add a flight'. Seed a blank outbound leg when switching to flight with empty legs. Ref: BookingReviewFields.tsx:33 & inbox.tsx type chips (~706)", "testID": "inbox-booking-type-flight", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Smart Inbox booking review", "issues": ["TimeField web picker in half-width columns wraps its clear (x) icon onto a 2nd row, making the time box ~70px tall vs 44px date box beside it (misaligned Departs/Arrives, Check-in/out, Pickup/Drop-off rows). Consider hiding clear icon or allowing the time field more width."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_iter157_inbox_travel_fields.py", "/app/backend/tests/_cleanup_iter157.py", "/app/test_reports/pytest/pytest_iter157.xml"],
+  "action_items": [
+    "LOW: Fix multiline Input wrapper overflow (Address/Notes) in BookingReviewFields.tsx:114 (flex:1 in column context).",
+    "LOW: When type chip switched to Flight and legs are empty, auto-add a blank outbound leg.",
+    "LOW: Round-trip fare attributed entirely to 'Departing airfare' — adjust prompt or UI label when fare.return is empty.",
+    "OPTIONAL: Demo account Summit Championship has leftover test flight cards from earlier iterations (Delta ATL->MCO, Delta ATL->LAX, United JFK->ORD, an unnamed 'Southwest' card) plus stale old drafts (incl. a pre-fix 'Card payment to Southwest Airlines 8KQ2ZP' payment draft) — not created by this run."
+  ],
+  "critical_code_review_comments": [
+    "Input/DateTime in BookingReviewFields are invoked as functions (not <Input/>) — correct, avoids remount/focus loss on each keystroke.",
+    "bookingPayloadFromForm spreads the full draft (incl. stale flat flight_number etc.) but backend apply_flight_rollups re-derives flat fields from segments, verified edited 9999 wins.",
+    "inbox.tsx is 964 lines (>700) — consider splitting review sheets (expense/payment/competition) into components."
+  ],
+  "updated_files": ["/app/backend/tests/test_iter157_inbox_travel_fields.py", "/app/backend/tests/_cleanup_iter157.py"],
+  "success_rate": {"backend": "100% (8/8)", "frontend": "100% of tested flows (flight/hotel/car review+save, type switch, expense/payment save, competition review render); 2 minor UI issues"},
+  "seed_data_creation": "None persisted. Created & deleted by id: drafts (pytest + UI hotel/car/expense/payment/competition), bookings 71a826e5 (SW UI), pytest SW booking, 8ec29897 (hotel), ee544255 (car), payment 0338f83a (was auto-applied to seeded Walmart Bow $38.42 expense; deleted -> expense back to unpaid), TEST_ expense c52c0716. Southwest UI draft f6040011 left in 'confirmed' status (hidden).",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Login demo@cheerplanner.app/CheerDemo2026! via UI; a 'Welcome to CheerPlanner' tour modal appears — click text 'Skip'. /inbox: fill inbox-paste, click inbox-read, poll for new draft-{id}; review-{id} opens sheet. LLM parse ~10-20s. Time inputs: {testID}-hour/-minute/-period. Summit comp id ed65247b-8a37-44ef-9d1e-b15d2ae668a9 has existing flights -> flight-merge-picker appears (use flight-merge-new). Payment drafts auto-apply to seeded expenses — always delete created payments."
+}

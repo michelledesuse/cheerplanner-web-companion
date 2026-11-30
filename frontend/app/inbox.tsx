@@ -3,9 +3,10 @@ import {
   View, Text, TextInput, TouchableOpacity, ScrollView, ActivityIndicator,
   KeyboardAvoidingView, Platform, Alert, Modal, Image, RefreshControl,
 } from "react-native";
-import { formatDate, formatDateTime12, formatTime12, todayISO } from "@/src/utils/format";
+import { formatTime12, todayISO } from "@/src/utils/format";
 import DateField from "@/src/components/DateField";
 import TimeField from "@/src/components/TimeField";
+import BookingReviewFields, { blankLeg, bookingFormFromDraft, bookingPayloadFromForm } from "@/src/components/inbox/BookingReviewFields";
 import FlightMergePicker, { type FlightChoice } from "@/src/components/FlightMergePicker";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
@@ -254,12 +255,7 @@ export default function InboxScreen() {
       return;
     }
     if (d.kind === "booking") {
-      setForm({
-        type: data.type || "flight",
-        provider: data.provider || "",
-        confirmation: data.confirmation || "",
-        cost: data.cost != null ? String(data.cost) : "",
-      });
+      setForm(bookingFormFromDraft(data));
       const matchedComp = matchCompetitionId(data, competitions);
       setCompetitionId(matchedComp);
       setAutoComp(!!matchedComp);
@@ -416,15 +412,7 @@ export default function InboxScreen() {
           applied_expense_ids: expenseId ? [expenseId] : [],
         };
       } else {
-        body.booking = {
-          ...(review.data || {}),
-          competition_id: competitionId,
-          type: form.type,
-          provider: form.provider || undefined,
-          confirmation: form.confirmation || undefined,
-          cost: form.cost ? Number(form.cost) : undefined,
-        };
-        delete body.booking.vendor;
+        body.booking = bookingPayloadFromForm(form, review.data, competitionId);
       }
       await api.post(`/inbox/drafts/${review.id}/confirm`, body);
       setDrafts((prev) => prev.filter((x) => x.id !== review.id));
@@ -714,34 +702,18 @@ export default function InboxScreen() {
                       <TouchableOpacity
                         key={t}
                         style={[styles.chip, form.type === t && styles.chipActive]}
-                        onPress={() => setForm((f: any) => ({ ...f, type: t }))}
+                        onPress={() => setForm((f: any) => ({
+                          ...f, type: t,
+                          legs: t === "flight" && !f.legs?.length ? [blankLeg("outbound", f.provider, f.confirmation)] : f.legs,
+                        }))}
+                        testID={`inbox-booking-type-${t}`}
                       >
                         <Text style={[styles.chipText, form.type === t && styles.chipTextActive]}>{t}</Text>
                       </TouchableOpacity>
                     ))}
                   </View>
 
-                  <Field label="Provider" value={form.provider} onChange={(v) => setForm((f: any) => ({ ...f, provider: v }))} styles={styles} />
-                  <Field label="Confirmation #" value={form.confirmation} onChange={(v) => setForm((f: any) => ({ ...f, confirmation: v }))} styles={styles} />
-                  <Field label="Cost" value={form.cost} onChange={(v) => setForm((f: any) => ({ ...f, cost: v }))} keyboardType="decimal-pad" styles={styles} />
-
-                  {!!review?.data && (
-                    <View style={styles.detailBox}>
-                      <Text style={styles.detailTitle}>Also captured (saved with this booking)</Text>
-                      {review.data.flight_number ? <Text style={styles.detailText}>Flight {review.data.flight_number}: {review.data.depart_airport || "?"} → {review.data.arrive_airport || "?"}</Text> : null}
-                      {review.data.depart_time ? <Text style={styles.detailText}>Departs {formatDateTime12(review.data.depart_time)}{review.data.arrive_time ? ` · Arrives ${formatDateTime12(review.data.arrive_time)}` : ""}</Text> : null}
-                      {review.data.return_flight_number ? <Text style={styles.detailText}>Return {review.data.return_flight_number}: {review.data.return_depart_airport || "?"} → {review.data.return_arrive_airport || "?"}</Text> : null}
-                      {review.data.return_depart_time ? <Text style={styles.detailText}>Returns {formatDateTime12(review.data.return_depart_time)}{review.data.return_arrive_time ? ` · Arrives ${formatDateTime12(review.data.return_arrive_time)}` : ""}</Text> : null}
-                      {review.data.address ? <Text style={styles.detailText}>Address: {review.data.address}</Text> : null}
-                      {review.data.check_in ? <Text style={styles.detailText}>Check-in {formatDate(review.data.check_in)}{review.data.check_in_time ? ` ${formatTime12(review.data.check_in_time)}` : ""} · Check-out {review.data.check_out ? formatDate(review.data.check_out) : "?"}{review.data.check_out_time ? ` ${formatTime12(review.data.check_out_time)}` : ""}</Text> : null}
-                      {review.data.cancel_by ? <Text style={styles.detailText}>Free cancel by {review.data.cancel_by}</Text> : null}
-                      {review.data.pickup_at ? <Text style={styles.detailText}>Pickup {formatDateTime12(review.data.pickup_at)} @ {review.data.pickup_location || "?"}</Text> : null}
-                      {review.data.dropoff_at ? <Text style={styles.detailText}>Drop-off {formatDateTime12(review.data.dropoff_at)} @ {review.data.dropoff_location || "?"}</Text> : null}
-                      {review.data.outbound_cost != null ? <Text style={styles.detailText}>Outbound cost ${review.data.outbound_cost}{review.data.return_cost != null ? ` · Return $${review.data.return_cost}` : ""}</Text> : null}
-                      {review.data.amount_paid ? <Text style={styles.detailText}>Paid ${review.data.amount_paid}{review.data.balance_due_date ? ` · Balance due ${formatDate(review.data.balance_due_date)}` : ""}</Text> : null}
-                      {review.data.notes ? <Text style={styles.detailText}>Notes: {review.data.notes}</Text> : null}
-                    </View>
-                  )}
+                  <BookingReviewFields form={form} setForm={setForm} styles={styles} />
                 </>
               ) : review?.kind === "payment" ? (
                 <>

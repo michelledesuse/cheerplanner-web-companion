@@ -1,0 +1,32 @@
+From: Southwest Airlines <SouthwestAirlines@iluv.southwest.com>
+Subject: Your trip is booked! Confirmation #8KQ2ZP
+
+You're all set for your trip to Orlando!
+
+CONFIRMATION # 8KQ2ZP
+Passenger: JORDAN SMITH   Rapid Rewards # 601234567
+Passenger: AVERY SMITH
+
+DEPARTING FLIGHT  Fri, 02/20/2026
+Flight # 1427
+Depart  BWI  Baltimore/Washington  6:05 AM
+Arrive  MCO  Orlando  8:30 AM
+Nonstop   Travel time 2h 25m   Fare: Wanna Get Away Plus
+
+RETURNING FLIGHT  Mon, 02/23/2026
+Flight # 2210
+Depart  MCO  Orlando  4:40 PM
+Arrive  BWI  Baltimore/Washington  6:55 PM
+Nonstop   Fare: Wanna Get Away Plus
+
+PAYMENT SUMMARY
+Air - 8KQ2ZP
+Base Fare        $412.56
+Excise Taxes     $30.94
+Segment Fee      $40.80
+Passenger Facility Charge $18.00
+September 11th Security Fee $22.40
+Total            $524.70
+Payment Information: Visa ending in 4411  Date: 01/05/2026  Amount: $524.70
+
+EarlyBird Check-In not purchased. Two checked bags free per passenger.
